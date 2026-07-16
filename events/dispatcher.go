@@ -1,136 +1,148 @@
 package events
 
 import (
-	"fmt"
+	"reflect"
 	"sync"
 )
 
 type IEventDispatcher interface {
 	DispatchEvent(event *Event)
-	AddEventListener(eventType string, listener func(*Event), target interface{})
-	RemoveEventListener(eventType string, listener func(*Event), target interface{})
+	AddEventListener(eventType string, listener func(*Event), target any)
+	RemoveEventListener(eventType string, listener func(*Event), target any)
 	HasEventListener(eventType string) bool
 }
 
 type EventDispatcher struct {
-	sync.RWMutex
-
-	host interface{}
-	list map[string]*dispatcher
+	mu   sync.Mutex
+	host any
+	subs map[string][]listener
 }
 
-func (this *EventDispatcher) Constructor(host interface{}) {
-	if this != nil {
-		this.host = host
-		this.list = make(map[string]*dispatcher)
+type listener struct {
+	fn     func(*Event)
+	target any
+	fnPtr  uintptr
+}
+
+// CreateEventDispatcher 创建事件分发器；host 用作默认 Event.Target（可为 nil）。
+func CreateEventDispatcher(host any) *EventDispatcher {
+	return &EventDispatcher{
+		host: host,
+		subs: make(map[string][]listener),
 	}
 }
+
 func (this *EventDispatcher) DispatchEvent(event *Event) {
-	if this != nil && this.list != nil {
-		event.Host = this
-		if d, ok := this.list[event.Type]; ok {
-			if event.Target == nil {
-				if this.host != nil {
-					event.Target = this.host
-				} else {
-					event.Target = this
-				}
-			}
-			d.dispatch(event)
-		}
+	if this == nil || event == nil {
+		return
 	}
-}
-func (this *EventDispatcher) AddEventListener(eventType string, listener func(*Event), target interface{}) {
-	if this != nil {
-		if this.list == nil {
-			this.list = make(map[string]*dispatcher)
-		}
-		if d, ok := this.list[eventType]; ok {
-			d.addListener(listener, target)
+
+	// 一层锁：仅在保护订阅表时持有；回调前拷贝切片，避免持锁回调死锁/竞态。
+	this.mu.Lock()
+	event.host = this
+	if event.Target == nil {
+		if this.host != nil {
+			event.Target = this.host
 		} else {
-			this.Lock()
-			defer this.Unlock()
-			dph := new(dispatcher)
-			dph.Constructor(eventType)
-			dph.addListener(listener, target)
-			this.list[eventType] = dph
+			event.Target = this
 		}
 	}
+	src := this.subs[event.Type]
+	handlers := make([]func(*Event), len(src))
+	for i, l := range src {
+		handlers[i] = l.fn
+	}
+	this.mu.Unlock()
+
+	// 同步分发：避免共享 Event 的并发写，并保证发送方在返回前处理完成。
+	for _, fn := range handlers {
+		fn(event)
+	}
 }
-func (this *EventDispatcher) RemoveEventListener(eventType string, listener func(*Event), target interface{}) {
-	if this != nil && this.list != nil {
-		if d, ok := this.list[eventType]; ok {
-			this.Lock()
-			defer this.Unlock()
-			d.removeListener(listener, target)
+
+func (this *EventDispatcher) AddEventListener(eventType string, listenerFn func(*Event), target any) {
+	if this == nil || listenerFn == nil {
+		return
+	}
+
+	entry := listener{
+		fn:     listenerFn,
+		target: target,
+		fnPtr:  reflect.ValueOf(listenerFn).Pointer(),
+	}
+
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	if this.subs == nil {
+		this.subs = make(map[string][]listener)
+	}
+	list := this.subs[eventType]
+	for _, l := range list {
+		if l.fnPtr == entry.fnPtr && sameTarget(l.target, entry.target) {
+			return
 		}
 	}
+	this.subs[eventType] = append(list, entry)
 }
-func (this *EventDispatcher) RemoveAllEventListener() {
-	if this != nil && this.list != nil {
-		this.Lock()
-		defer this.Unlock()
-		this.list = make(map[string]*dispatcher)
+
+func (this *EventDispatcher) RemoveEventListener(eventType string, listenerFn func(*Event), target any) {
+	if this == nil || listenerFn == nil {
+		return
 	}
+
+	fnPtr := reflect.ValueOf(listenerFn).Pointer()
+
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	list := this.subs[eventType]
+	if len(list) == 0 {
+		return
+	}
+	out := list[:0]
+	for _, l := range list {
+		if l.fnPtr == fnPtr && sameTarget(l.target, target) {
+			continue
+		}
+		out = append(out, l)
+	}
+	if len(out) == 0 {
+		// 空 type 清理：删除 map 桶，避免 HasEventListener 误报。
+		delete(this.subs, eventType)
+		return
+	}
+	// 避免持有已删除 listener 的引用。
+	for i := len(out); i < len(list); i++ {
+		list[i] = listener{}
+	}
+	this.subs[eventType] = out
 }
+
 func (this *EventDispatcher) HasEventListener(eventType string) bool {
-	if this != nil && this.list != nil {
-		if _, ok := this.list[eventType]; ok {
-			return true
-		}
+	if this == nil {
+		return false
 	}
-	return false
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	return len(this.subs[eventType]) > 0
 }
 
-//++++++++++++++++++++ dispatch ++++++++++++++++++++
-
-type dispatcher struct {
-	sync.RWMutex
-
-	Type     string
-	listener map[string]func(*Event)
-}
-
-func (this *dispatcher) Constructor(eventType string) {
-	this.Type = eventType
-	this.listener = make(map[string]func(*Event))
-}
-func (this *dispatcher) dispatch(event *Event) {
-	if this.listener == nil {
-		return
+func sameTarget(a, b any) bool {
+	if a == nil || b == nil {
+		return a == b
 	}
-	for _, lis := range this.listener {
-		go lis(event)
+	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
+	if ta != tb {
+		return false
 	}
-}
-func (this *dispatcher) addListener(listener func(*Event), target interface{}) {
-	if this.listener == nil {
-		return
+	if ta.Comparable() {
+		return a == b
 	}
-	id := this.createID(listener, target)
-	if _, has := this.listener[id]; !has {
-		this.Lock()
-		defer this.Unlock()
-		this.listener[id] = listener
+	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
+	switch va.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Map, reflect.Pointer, reflect.Slice, reflect.UnsafePointer:
+		return va.Pointer() == vb.Pointer()
+	default:
+		// 不可比较且无指针语义的类型：退化为不可去重匹配。
+		return false
 	}
-}
-func (this *dispatcher) removeListener(listener func(*Event), target interface{}) {
-	if this.listener == nil {
-		return
-	}
-	id := this.createID(listener, target)
-	if _, has := this.listener[id]; has {
-		this.Lock()
-		defer this.Unlock()
-		delete(this.listener, id)
-	}
-}
-func (this *dispatcher) createID(listener func(*Event), target interface{}) string {
-	id := fmt.Sprintf("%d", listener)
-	id += "_"
-	id += fmt.Sprintf("%d", target)
-	return id
-}
-func (this *dispatcher) dispose() {
-	this.listener = nil
 }

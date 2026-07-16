@@ -1,241 +1,205 @@
 package network
 
 import (
-	"errors"
-	"net"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	"github.com/gorilla/websocket"
 	"github.com/liuqi0826/common/events"
 )
 
-func ConnectTCP(address string, token string) (connector *Connector, err error) {
-	var raddr *net.TCPAddr
-	raddr, err = net.ResolveTCPAddr("tcp", address)
-	if err != nil {
-		return
-	}
-	var conn *net.TCPConn
-	conn, err = net.DialTCP("tcp", nil, raddr)
-	if err != nil {
-		return
-	}
-
-	if token != "" {
-		var code = []byte(token)
-		_, err = conn.Write(code)
-		if err != nil {
-			return
-		}
-	}
-
-	var tcpsocket = &TCPSocket{}
-	tcpsocket.Constructor(conn)
-	connector = &Connector{}
-	connector.Constructor(tcpsocket)
-
-	return
-}
-func ConnectUDP(address string, token string) (connector *Connector, err error) {
-	var remote *net.UDPAddr
-	remote, err = net.ResolveUDPAddr("udp", address)
-	if err != nil {
-		return
-	}
-	var conn *net.UDPConn
-	conn, err = net.DialUDP("udp", nil, remote)
-	if err != nil {
-		return
-	}
-
-	if token != "" {
-		var code = []byte(token)
-		_, err = conn.Write(code)
-		if err != nil {
-			return
-		}
-	} else {
-		var code = []byte(" ")
-		_, err = conn.Write(code)
-		if err != nil {
-			return
-		}
-	}
-
-	var buffer = make([]byte, 1024)
-	var lenght int
-	lenght, err = conn.Read(buffer)
-	if err != nil {
-		return
-	}
-	conn.Close()
-
-	var targetAddress = string(buffer[:lenght])
-	var addr *net.UDPAddr
-	addr, err = net.ResolveUDPAddr("udp", targetAddress)
-	if err != nil {
-		return
-	}
-	var socket = &UDPSocket{}
-	socket.Constructor(nil, nil, addr)
-	connector = &Connector{}
-	connector.Constructor(socket)
-
-	return
-}
-func ConnectWS(address string, token string) (connector *Connector, err error) {
-	var conn *websocket.Conn
-	if token != "" {
-		address = address + "&" + token
-	}
-	conn, _, err = websocket.DefaultDialer.Dial(address, nil)
-	if err != nil {
-		return
-	}
-
-	var wsocket = &WSocket{}
-	wsocket.Constructor(conn)
-	connector = &Connector{}
-	connector.Constructor(wsocket)
-
-	return
-}
-func ConnectChan(address string, token string) (connector *Connector, err error) {
-	if listener, has := chanListenerList[address]; has {
-		var cs, ss *ChanSocket
-		cs = &ChanSocket{}
-		cs.Constructor()
-		ss = &ChanSocket{}
-		ss.Constructor()
-
-		cs.Bind(ss)
-		ss.Bind(cs)
-
-		listener.pipe <- ss
-
-		if token != "" {
-			var code = []byte(token)
-			cs.Write(code)
-		}
-
-		connector = &Connector{}
-		connector.Constructor(cs)
-	} else {
-		err = errors.New("Chan listener is not found.")
-	}
-
-	return
-}
-
+// Connector 会话门面：消息收发、心跳与 events 分发。
 type Connector struct {
-	sync.RWMutex
-	events.EventDispatcher
+	*events.EventDispatcher
 
-	active     bool
-	createTime int64
-	deadline   int64
-	markTime   int64
+	mu     sync.Mutex
+	socket Socket
+	log    *slog.Logger
 
+	active atomic.Bool
 	buffer chan []byte
+	done   chan struct{}
 
-	socket ISocket
+	hbInterval time.Duration
+	hbTimeout  time.Duration
+	lastRecv   atomic.Int64
 }
 
-func (this *Connector) Constructor(socket ISocket) {
-	this.EventDispatcher.Constructor(this)
-
-	this.socket = socket
-	if this.socket != nil {
-		this.createTime = time.Now().Unix()
-		this.buffer = make(chan []byte)
-		this.active = true
-
-		go this.listen()
+// CreateConnector 包装底层 Socket。
+func CreateConnector(socket Socket, logger *slog.Logger, hbInterval, hbTimeout time.Duration, readBuf int) *Connector {
+	if socket == nil {
+		return nil
 	}
+	if readBuf <= 0 {
+		readBuf = 64
+	}
+	c := &Connector{
+		socket:     socket,
+		log:        loggerOf(logger),
+		buffer:     make(chan []byte, readBuf),
+		done:       make(chan struct{}),
+		hbInterval: hbInterval,
+		hbTimeout:  hbTimeout,
+	}
+	c.EventDispatcher = events.CreateEventDispatcher(c)
+	c.active.Store(true)
+	c.touch()
+	go c.readLoop()
+	if hbInterval > 0 {
+		go c.heartbeatLoop()
+	}
+	if hbTimeout > 0 {
+		go c.idleWatch()
+	}
+	return c
 }
-func (this *Connector) Send(data []byte) {
-	if this != nil {
-		if this.active {
-			go this.socket.Write(data)
+
+func (this *Connector) touch() {
+	this.lastRecv.Store(time.Now().UnixNano())
+}
+
+// Send 发送一条消息。
+func (this *Connector) Send(data []byte) error {
+	if this == nil || !this.active.Load() {
+		return ErrClosed
+	}
+	this.mu.Lock()
+	sock := this.socket
+	this.mu.Unlock()
+	if sock == nil {
+		return ErrNotConnected
+	}
+	return sock.Write(data)
+}
+
+// Read 阻塞读取下一条用户消息（心跳包不会投递）。
+func (this *Connector) Read() ([]byte, error) {
+	if this == nil {
+		return nil, ErrClosed
+	}
+	select {
+	case <-this.done:
+		return nil, ErrClosed
+	case data, ok := <-this.buffer:
+		if !ok {
+			return nil, ErrClosed
 		}
+		return data, nil
 	}
 }
-func (this *Connector) Read() (data []byte) {
-	if this != nil {
-		if this.active {
-			return <-this.buffer
+
+// Close 关闭会话（幂等）。
+func (this *Connector) Close() error {
+	if this == nil {
+		return ErrClosed
+	}
+	if !this.active.CompareAndSwap(true, false) {
+		return ErrClosed
+	}
+	close(this.done)
+
+	this.mu.Lock()
+	sock := this.socket
+	this.socket = nil
+	ch := this.buffer
+	this.buffer = nil
+	this.mu.Unlock()
+
+	var err error
+	if sock != nil {
+		err = sock.Close()
+	}
+	if ch != nil {
+		close(ch)
+	}
+	this.DispatchEvent(&events.Event{Type: events.CLOSE})
+	return err
+}
+
+func (this *Connector) readLoop() {
+	for {
+		if !this.active.Load() {
+			return
 		}
-	}
-	return
-}
-func (this *Connector) Close() (err error) {
-	if this != nil {
-		this.Lock()
-		defer this.Unlock()
-
-		err = this.socket.Close()
-		this.socket = nil
-
-		this.active = false
-
-		this.DispatchEvent(&events.Event{
-			Type: events.CLOSE,
-		})
-	} else {
-		err = errors.New("Connector is closed!")
-	}
-	return
-}
-func (this *Connector) SetHeartBeat(interval time.Duration) (err error) {
-	if this != nil {
-		go func() {
-			for {
-				if this.active && this.socket != nil {
-					var p = []byte{0, 0}
-					this.Send(p)
-					time.Sleep(interval)
-				} else {
-					break
-				}
+		this.mu.Lock()
+		sock := this.socket
+		this.mu.Unlock()
+		if sock == nil {
+			return
+		}
+		data, err := sock.Read()
+		if err != nil {
+			if this.active.Load() {
+				this.DispatchEvent(&events.Event{Type: events.IO_ERROR, Data: err.Error()})
+				_ = this.Close()
 			}
-		}()
-	} else {
-		err = errors.New("Connector is closed!")
+			return
+		}
+		this.touch()
+		if isHeartbeat(data) {
+			continue
+		}
+		this.mu.Lock()
+		ch := this.buffer
+		this.mu.Unlock()
+		if ch == nil {
+			return
+		}
+		select {
+		case <-this.done:
+			return
+		case ch <- data:
+		}
 	}
-	return
 }
-func (this *Connector) listen() {
-	if this != nil {
-		for this.active {
-			var buffer, err = this.socket.Read()
-			if err != nil {
-				this.DispatchEvent(&events.Event{
-					Type: events.IO_ERROR,
-					Data: err.Error(),
-				})
-			} else {
-				this.buffer <- buffer
+
+func (this *Connector) heartbeatLoop() {
+	t := time.NewTicker(this.hbInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-this.done:
+			return
+		case <-t.C:
+			ping := []byte{heartbeatPing[0], heartbeatPing[1]}
+			if err := this.Send(ping); err != nil {
+				return
 			}
 		}
 	}
 }
-func (this *Connector) pong() {
-	if this != nil {
-		if this.markTime == 0 {
-			go func() {
-				for {
-					if this.active && this.socket != nil {
-						if time.Now().Unix()-this.markTime > this.deadline {
-							this.Close()
-						}
-						time.Sleep(time.Second * 10)
-					} else {
-						break
-					}
-				}
-			}()
+
+func (this *Connector) idleWatch() {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-this.done:
+			return
+		case <-t.C:
+			last := time.Unix(0, this.lastRecv.Load())
+			if time.Since(last) > this.hbTimeout {
+				this.log.Warn("network heartbeat timeout")
+				this.DispatchEvent(&events.Event{Type: events.IO_ERROR, Data: ErrTimeout.Error()})
+				_ = this.Close()
+				return
+			}
 		}
-		this.markTime = time.Now().Unix()
 	}
+}
+
+// Socket 返回底层 Socket。
+func (this *Connector) Socket() Socket {
+	if this == nil {
+		return nil
+	}
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	return this.socket
+}
+
+// Connected 是否仍可用。
+func (this *Connector) Connected() bool {
+	return this != nil && this.active.Load()
 }

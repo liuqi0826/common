@@ -1,125 +1,179 @@
 package geom
 
-import (
-	"math"
-	"math/rand"
-)
+import "math"
 
-// ++++++++++++++++++++ Plane ++++++++++++++++++++
+func CreatePlaneFromPoints(p0 *Vector4, p1 *Vector4, p2 *Vector4) *Plane {
+	v1 := p1.Clone()
+	v1.Subtract(p0)
+	v2 := p2.Clone()
+	v2.Subtract(p0)
+	normal := v1.CrossProduct(&v2)
+	normal.Normalize()
+	point := p0.Clone()
+	return &Plane{
+		Point:  &point,
+		Normal: normal,
+	}
+}
+
+func CreatePlaneFromNormalAndConstant(normal *Vector4, constant float64) *Plane {
+	n := normal.Clone()
+	n.Normalize()
+	point := Vector4{X: n.X * -constant, Y: n.Y * -constant, Z: n.Z * -constant, W: 1}
+	return &Plane{Point: &point, Normal: &n}
+}
+
 type Plane struct {
-	A         float32
-	B         float32
-	C         float32
-	D         float32
-	alignment string
+	Point  *Vector4 // 平面上的一个点
+	Normal *Vector4 // 平面法向量（已归一化）
 }
 
-func (this *Plane) Constructor(a float32, b float32, c float32, d float32) {
-	if a == 0 && b == 0 && c == 0 {
-		panic("Plane a,b,c all is 0.")
-	}
-	this.A, this.B, this.C, this.D = a, b, c, d
-	if this.A == 0 && this.B == 0 {
-		this.alignment = ALIGN_XY_AXIS
-	} else if this.B == 0 && this.C == 0 {
-		this.alignment = ALIGN_YZ_AXIS
-	} else if this.A == 0 && this.C == 0 {
-		this.alignment = ALIGN_XZ_AXIS
-	} else {
-		this.alignment = ALIGN_ANY
-	}
+func (this *Plane) Plane(point *Vector4, normal *Vector4) {
+	p := point.Clone()
+	n := normal.Clone()
+	this.Point = &p
+	this.Normal = &n
+	this.Normal.Normalize()
 }
+
 func (this *Plane) FromPoints(p0 *Vector4, p1 *Vector4, p2 *Vector4) {
-	var d1x = p1.X - p0.X
-	var d1y = p1.Y - p0.Y
-	var d1z = p1.Z - p0.Z
-	var d2x = p2.X - p0.X
-	var d2y = p2.Y - p0.Y
-	var d2z = p2.Z - p0.Z
-	this.A = d1y*d2z - d1z*d2y
-	this.B = d1z*d2x - d1x*d2z
-	this.C = d1x*d2y - d1y*d2x
-	this.D = this.A*p0.X + this.B*p0.Y + this.C*p0.Z
-	if this.A == 0 && this.B == 0 {
-		this.alignment = ALIGN_XY_AXIS
-	} else if this.B == 0 && this.C == 0 {
-		this.alignment = ALIGN_YZ_AXIS
-	} else if this.A == 0 && this.C == 0 {
-		this.alignment = ALIGN_XZ_AXIS
-	} else {
-		this.alignment = ALIGN_ANY
+	v1 := p1.Clone()
+	v1.Subtract(p0)
+	v2 := p2.Clone()
+	v2.Subtract(p0)
+	normal := v1.CrossProduct(&v2)
+	normal.Normalize()
+	point := p0.Clone()
+	this.Point = &point
+	this.Normal = normal
+}
+
+func (this *Plane) Set(point *Vector4, normal *Vector4) *Plane {
+	this.Plane(point, normal)
+	return this
+}
+
+func (this *Plane) SetComponents(a, b, c, d float64) *Plane {
+	normal := Vector4{X: a, Y: b, Z: c, W: 1}
+	len := normal.Length()
+	if len > 0 {
+		normal.Normalize()
+		d /= len
 	}
+	point := Vector4{X: -normal.X * d, Y: -normal.Y * d, Z: -normal.Z * d, W: 1}
+	this.Point = &point
+	this.Normal = &normal
+	return this
 }
-func (this *Plane) FromNormalAndPoint(normal *Vector4, point *Vector4) {
-	this.A = normal.X
-	this.B = normal.Y
-	this.C = normal.Z
-	this.D = this.A*point.X + this.B*point.Y + this.C*point.Z
-	if this.A == 0 && this.B == 0 {
-		this.alignment = ALIGN_XY_AXIS
-	} else if this.B == 0 && this.C == 0 {
-		this.alignment = ALIGN_YZ_AXIS
-	} else if this.A == 0 && this.C == 0 {
-		this.alignment = ALIGN_XZ_AXIS
-	} else {
-		this.alignment = ALIGN_ANY
-	}
+
+func (this *Plane) Constant() float64 {
+	return -this.Normal.DotProduct(this.Point)
 }
-func (this *Plane) GetNormal() (normal Vector4) {
-	normal = Vector4{}
-	normal.X = this.A
-	normal.Y = this.B
-	normal.Z = this.C
-	return
+
+func (this *Plane) Normalize() *Plane {
+	this.Normal.Normalize()
+	return this
 }
-func (this *Plane) GetRandPoint() (v Vector4) {
-	v = Vector4{}
-	var rx = rand.Float32()
-	var ry = rand.Float32()
-	var rz = float32(0.0)
-	if this.C != 0.0 {
-		rz = -(this.A*rx + this.B*ry + this.D) / this.C
-	}
-	v.X, v.Y, v.Z, v.W = rx, ry, rz, 1.0
-	return
+
+func (this *Plane) DistanceToPoint(point *Vector4) float64 {
+	p := point.Clone()
+	p.Subtract(this.Point)
+	return this.Normal.DotProduct(&p)
 }
-func (this *Plane) Normalize() {
-	var len = float32(1 / math.Sqrt(float64(this.A*this.A+this.B*this.B+this.C*this.C)))
-	this.A *= len
-	this.B *= len
-	this.C *= len
-	this.D *= len
-}
-func (this *Plane) Distance(v *Vector4) (dis float32) {
-	switch this.alignment {
-	case ALIGN_YZ_AXIS:
-		dis = this.A*v.X - this.D
-	case ALIGN_XZ_AXIS:
-		dis = this.B*v.Y - this.D
-	case ALIGN_XY_AXIS:
-		dis = this.C*v.Z - this.D
-	case ALIGN_ANY:
-		dis = this.A*v.X + this.B*v.Y + this.C*v.Z - this.D
-	}
-	return
-}
-func (this *Plane) ClassifyPoint(v *Vector4, epsilon float32) string {
-	var len float32
-	switch this.alignment {
-	case ALIGN_YZ_AXIS:
-		len = this.A*v.X - this.D
-	case ALIGN_XZ_AXIS:
-		len = this.B*v.Y - this.D
-	case ALIGN_XY_AXIS:
-		len = this.C*v.Z - this.D
-	case ALIGN_ANY:
-		len = this.A*v.X + this.B*v.Y + this.C*v.Z - this.D
-	}
-	if len < -epsilon {
-		return BACK
-	} else if len > epsilon {
+
+func (this *Plane) ClassifyPoint(v *Vector4) string {
+	d := this.DistanceToPoint(v)
+	if d > Epsilon {
 		return FRONT
-	} else {
-		return INTERSECT
+	} else if d < -Epsilon {
+		return BACK
+	}
+	return INTERSECT
+}
+
+func (this *Plane) IsPointOnPlane(point *Vector4) bool {
+	return math.Abs(this.DistanceToPoint(point)) < Epsilon
+}
+
+func (this *Plane) ProjectPoint(point *Vector4) Vector4 {
+	d := this.DistanceToPoint(point)
+	return Vector4{
+		X: point.X - this.Normal.X*d,
+		Y: point.Y - this.Normal.Y*d,
+		Z: point.Z - this.Normal.Z*d,
+		W: 1,
+	}
+}
+
+func (this *Plane) ReflectPoint(point *Vector4) Vector4 {
+	d := this.DistanceToPoint(point)
+	return Vector4{
+		X: point.X - 2*this.Normal.X*d,
+		Y: point.Y - 2*this.Normal.Y*d,
+		Z: point.Z - 2*this.Normal.Z*d,
+		W: 1,
+	}
+}
+
+func (this *Plane) CoplanarPoint() Vector4 {
+	return this.Point.Clone()
+}
+
+func (this *Plane) IntersectRay(ray *Ray) *Vector4 {
+	denominator := ray.Direction.DotProduct(this.Normal)
+	if math.Abs(denominator) < 1e-10 {
+		if math.Abs(this.DistanceToPoint(ray.Origin)) < 1e-10 {
+			return &Vector4{X: ray.Origin.X, Y: ray.Origin.Y, Z: ray.Origin.Z, W: ray.Origin.W}
+		}
+		return nil
+	}
+	t := this.DistanceToPoint(ray.Origin) / -denominator
+	if t < 0 {
+		return nil
+	}
+	return ray.PointAt(t)
+}
+
+func (this *Plane) IntersectPlane(other *Plane) (origin *Vector4, direction *Vector4) {
+	dir := this.Normal.CrossProduct(other.Normal)
+	det := dir.LengthSquared()
+	if det < Epsilon {
+		return nil, nil
+	}
+	d1 := this.Constant()
+	d2 := other.Constant()
+	c1 := -d1
+	c2 := -d2
+	n2CrossDir := other.Normal.CrossProduct(dir)
+	dirCrossN1 := dir.CrossProduct(this.Normal)
+	o := Vector4{
+		X: (n2CrossDir.X*c1 + dirCrossN1.X*c2) / det,
+		Y: (n2CrossDir.Y*c1 + dirCrossN1.Y*c2) / det,
+		Z: (n2CrossDir.Z*c1 + dirCrossN1.Z*c2) / det,
+		W: 1,
+	}
+	dir.Normalize()
+	return &o, dir
+}
+
+func (this *Plane) ApplyMatrix4(mtx *Matrix4x4) *Plane {
+	point := mtx.TransformVector(this.Point)
+	normal := mtx.TransformLinearVector(this.Normal)
+	normal.Normalize()
+	this.Point = point
+	this.Normal = normal
+	return this
+}
+
+func (this *Plane) Equals(other *Plane) bool {
+	return this.Point.Equals(other.Point) && this.Normal.Equals(other.Normal)
+}
+
+func (this *Plane) Clone() Plane {
+	point := this.Point.Clone()
+	normal := this.Normal.Clone()
+	return Plane{
+		Point:  &point,
+		Normal: &normal,
 	}
 }

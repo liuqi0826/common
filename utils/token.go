@@ -1,84 +1,147 @@
+// Package utils 提供通用工具：Token、日志、字符串/字节、时间与重试、并发辅助与错误包装。
 package utils
 
 import (
-	"crypto/md5"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
-	"fmt"
-	"io"
-	"math/rand"
-	"strconv"
 	"sync"
-	"time"
 )
 
-var tokenmanager = &tokenManager{}
+var (
+	ErrTokenInvalid = errors.New("utils: invalid token")
+	ErrTokenMissing = errors.New("utils: token not found")
+)
 
-type tokenManager struct {
-	sync.RWMutex
-
+// TokenManager 管理 id → token 映射，可安全并发使用。
+type TokenManager struct {
+	mu     sync.RWMutex
 	tokens map[string]string
-	ready  bool
 }
 
-func (this *tokenManager) Constructor() {
+// CreateTokenManager 创建空的 Token 管理器。
+func CreateTokenManager() *TokenManager {
+	return &TokenManager{tokens: make(map[string]string)}
+}
+
+func (this *TokenManager) ensure() {
+	if this.tokens == nil {
+		this.tokens = make(map[string]string)
+	}
+}
+
+// Create 为 id 生成新 token 并覆盖旧值。
+func (this *TokenManager) Create(id string) (string, error) {
+	if id == "" {
+		return "", ErrTokenMissing
+	}
+	token, err := randomToken(16)
+	if err != nil {
+		return "", err
+	}
+	this.mu.Lock()
+	this.ensure()
+	this.tokens[id] = token
+	this.mu.Unlock()
+	return token, nil
+}
+
+// Check 校验 id 对应的 token（恒定时间比较）。
+func (this *TokenManager) Check(id, token string) bool {
+	if id == "" || token == "" {
+		return false
+	}
+	this.mu.RLock()
+	defer this.mu.RUnlock()
+	want, ok := this.tokens[id]
+	if !ok {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(want), []byte(token)) == 1
+}
+
+// Update 在旧 token 校验通过后轮换为新 token。
+func (this *TokenManager) Update(id, token string) (string, error) {
+	if id == "" {
+		return "", ErrTokenMissing
+	}
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	this.ensure()
+	want, ok := this.tokens[id]
+	if !ok || subtle.ConstantTimeCompare([]byte(want), []byte(token)) != 1 {
+		return "", ErrTokenInvalid
+	}
+	next, err := randomToken(16)
+	if err != nil {
+		return "", err
+	}
+	this.tokens[id] = next
+	return next, nil
+}
+
+// Delete 在 token 校验通过后删除记录。
+func (this *TokenManager) Delete(id, token string) error {
+	if id == "" {
+		return ErrTokenMissing
+	}
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	want, ok := this.tokens[id]
+	if !ok || subtle.ConstantTimeCompare([]byte(want), []byte(token)) != 1 {
+		return ErrTokenInvalid
+	}
+	delete(this.tokens, id)
+	return nil
+}
+
+// Len 返回当前托管的 token 数量。
+func (this *TokenManager) Len() int {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
+	return len(this.tokens)
+}
+
+// Clear 清空全部 token。
+func (this *TokenManager) Clear() {
+	this.mu.Lock()
 	this.tokens = make(map[string]string)
-	this.ready = true
-}
-func (this *tokenManager) Dispose() {
-	this.tokens = nil
-	this.ready = false
+	this.mu.Unlock()
 }
 
+func randomToken(nBytes int) (string, error) {
+	buf := make([]byte, nBytes)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// —— 包级默认管理器（兼容旧 API）——
+
+var defaultTokens = CreateTokenManager()
+
+// CreateToken 使用默认管理器为 id 创建 token；失败时返回空字符串。
 func CreateToken(id string) string {
-	var err error
-	if !tokenmanager.ready {
-		tokenmanager.Constructor()
+	tok, err := defaultTokens.Create(id)
+	if err != nil {
+		return ""
 	}
+	return tok
+}
 
-	var rs = rand.New(rand.NewSource(time.Now().UnixNano()))
-	var hash = md5.New()
-	_, err = io.WriteString(hash, strconv.FormatInt(rs.Int63(), 10))
-	if err == nil {
-		var token = fmt.Sprintf("%x", hash.Sum(nil))
-		tokenmanager.Lock()
-		defer tokenmanager.Unlock()
-		tokenmanager.tokens[id] = token
-		return token
-	}
-	return ""
+// CheckToken 使用默认管理器校验 token。
+func CheckToken(id, token string) bool {
+	return defaultTokens.Check(id, token)
 }
-func UpdateToken(id string, token string) (string, error) {
-	var err error
-	if CheckToken(id, token) {
-		var token = CreateToken(id)
-		return token, nil
-	} else {
-		err = errors.New("Token 更新失败.")
-	}
-	return "", err
-}
-func DeleteToken(id string, token string) error {
-	var err error
-	if CheckToken(id, token) {
-		if _, has := tokenmanager.tokens[id]; has {
-			tokenmanager.Lock()
-			defer tokenmanager.Unlock()
-			delete(tokenmanager.tokens, id)
-		}
-	} else {
-		err = errors.New("Token 删除失败.")
-	}
-	return err
-}
-func CheckToken(id string, token string) bool {
-	if !tokenmanager.ready {
-		tokenmanager.Constructor()
-	}
 
-	if tk, ok := tokenmanager.tokens[id]; ok {
-		if tk == token {
-			return true
-		}
-	}
-	return false
+// UpdateToken 使用默认管理器轮换 token。
+func UpdateToken(id, token string) (string, error) {
+	return defaultTokens.Update(id, token)
+}
+
+// DeleteToken 使用默认管理器删除 token。
+func DeleteToken(id, token string) error {
+	return defaultTokens.Delete(id, token)
 }

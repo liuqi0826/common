@@ -1,15 +1,15 @@
 package database
 
 const (
-	DATABASE_MYSQL   = "mysql"
-	DATABASE_SQLITE3 = "sqlite3"
+	DriverMySQL    = "mysql"
+	DriverSQLite   = "sqlite" // modernc.org/sqlite
+	DriverPostgres = "pgx"    // github.com/jackc/pgx/v5/stdlib
+	DriverRedis    = "redis"
+	DriverLevelDB  = "leveldb"
+	DriverMemory   = "memory"
 )
+
 const (
-	DATABASE_REDIS   = "redis"
-	DATABASE_SSDB    = "ssdb"
-	DATABASE_LEVELDB = "leveldb"
-)
-const (
-	STATE_DISCONNECT = 0
-	STATE_CONNECTED  = 1
+	stateDisconnected = 0
+	stateConnected    = 1
 )
