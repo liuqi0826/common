@@ -31,7 +31,8 @@ func TestTransform2DParent(t *testing.T) {
 	child.SetPosition(1, 0)
 	child.Update(nil)
 
-	parent := CreateMatrix3x3Translation(5, 5)
+	var parent Matrix3x3
+	parent.ConstructorTranslation(5, 5)
 	child.Update(&parent)
 	gp := child.GetGlobalPosition()
 	assertNear(t, gp.X, 6, 1e-9, "parented x")

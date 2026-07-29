@@ -2,33 +2,24 @@ package geom
 
 import "math"
 
-func CreatePlaneFromPoints(p0 *Vector4, p1 *Vector4, p2 *Vector4) *Plane {
-	v1 := p1.Clone()
-	v1.Subtract(p0)
-	v2 := p2.Clone()
-	v2.Subtract(p0)
-	normal := v1.CrossProduct(&v2)
-	normal.Normalize()
-	point := p0.Clone()
-	return &Plane{
-		Point:  &point,
-		Normal: normal,
-	}
-}
-
-func CreatePlaneFromNormalAndConstant(normal *Vector4, constant float64) *Plane {
-	n := normal.Clone()
-	n.Normalize()
-	point := Vector4{X: n.X * -constant, Y: n.Y * -constant, Z: n.Z * -constant, W: 1}
-	return &Plane{Point: &point, Normal: &n}
-}
-
 type Plane struct {
 	Point  *Vector4 // 平面上的一个点
 	Normal *Vector4 // 平面法向量（已归一化）
 }
 
-func (this *Plane) Plane(point *Vector4, normal *Vector4) {
+func (this *Plane) ConstructorFromPoints(p0 *Vector4, p1 *Vector4, p2 *Vector4) {
+	this.FromPoints(p0, p1, p2)
+}
+
+func (this *Plane) ConstructorFromNormalAndConstant(normal *Vector4, constant float64) {
+	n := normal.Clone()
+	n.Normalize()
+	point := Vector4{X: n.X * -constant, Y: n.Y * -constant, Z: n.Z * -constant, W: 1}
+	this.Point = &point
+	this.Normal = &n
+}
+
+func (this *Plane) Constructor(point *Vector4, normal *Vector4) {
 	p := point.Clone()
 	n := normal.Clone()
 	this.Point = &p
@@ -49,7 +40,7 @@ func (this *Plane) FromPoints(p0 *Vector4, p1 *Vector4, p2 *Vector4) {
 }
 
 func (this *Plane) Set(point *Vector4, normal *Vector4) *Plane {
-	this.Plane(point, normal)
+	this.Constructor(point, normal)
 	return this
 }
 

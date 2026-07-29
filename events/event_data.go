@@ -256,3 +256,127 @@ type MotionEventData struct {
 	RotationGamma float64
 	Interval      float64
 }
+
+// ErrorEventData 通用错误事件数据。
+type ErrorEventData struct {
+	Code    int
+	Message string
+	Cause   error
+	Op      string
+}
+
+// StateChangeEventData 通用状态变更。
+type StateChangeEventData struct {
+	From string
+	To   string
+}
+
+// NetworkMessageEventData 网络消息。
+type NetworkMessageEventData struct {
+	Data     []byte
+	Binary   bool
+	Remote   string
+	Sequence uint64
+}
+
+// HeartbeatEventData 心跳往返。
+type HeartbeatEventData struct {
+	SentAt     int64
+	ReceivedAt int64
+	RTT        float64 // 秒；未知时为 0
+	Outbound   bool
+}
+
+// AudioEndedEventData 音频节点播放结束。
+type AudioEndedEventData struct {
+	NodeType string
+	When     float64
+}
+
+// AudioProcessEventData 音频处理帧。
+type AudioProcessEventData struct {
+	InputChannels  int
+	OutputChannels int
+	FrameCount     int
+	SampleRate     float64
+	CurrentTime    float64
+}
+
+// AudioDeviceEventData 音频设备变更。
+type AudioDeviceEventData struct {
+	Name       string
+	SampleRate int
+	Channels   int
+	Default    bool
+	Connected  bool
+}
+
+// VolumeChangeEventData 音量 / 增益变更。
+type VolumeChangeEventData struct {
+	Value float64
+	Muted bool
+}
+
+// DeviceLostEventData GPU 设备丢失。
+type DeviceLostEventData struct {
+	Reason  string
+	Message string
+}
+
+// GPUErrorEventData GPU 未捕获 / 校验 / OOM 等错误。
+type GPUErrorEventData struct {
+	Kind    string // validation | out-of-memory | internal | uncaptured
+	Message string
+}
+
+// WorkDoneEventData 队列提交完成。
+type WorkDoneEventData struct {
+	Label string
+}
+
+// DatabaseEventData SQL / KV 操作事件。
+type DatabaseEventData struct {
+	Driver  string
+	Op      string
+	SQL     string
+	Key     string
+	Rows    int64
+	Elapsed float64 // 秒
+	Error   string
+}
+
+// MigrateEventData 迁移进度。
+type MigrateEventData struct {
+	From    int
+	To      int
+	Current int
+	Name    string
+	Percent float64
+}
+
+// CacheEventData 缓存命中 / 淘汰。
+type CacheEventData struct {
+	Key    string
+	Size   int64
+	Hits   int64
+	Misses int64
+}
+
+// MediaCodecEventData 编解码进度 / 完成。
+type MediaCodecEventData struct {
+	Format   string // wav / png / …
+	Kind     string // audio | image
+	BytesIn  int64
+	BytesOut int64
+	Percent  float64
+	Width    int
+	Height   int
+	Duration float64 // 音频时长（秒）；图像为 0
+	Error    string
+}
+
+// CursorChangeEventData 光标形状 / 模式变更。
+type CursorChangeEventData struct {
+	Shape string
+	Mode  string
+}

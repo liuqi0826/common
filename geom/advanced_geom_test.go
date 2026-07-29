@@ -57,7 +57,7 @@ func TestLine3Basics(t *testing.T) {
 	start := Vector4{X: 0, Y: 0, Z: 0, W: 1}
 	end := Vector4{X: 10, Y: 0, Z: 0, W: 1}
 	var line Line3
-	line.Line3(&start, &end)
+	line.Constructor(&start, &end)
 
 	assertNear(t, line.Length(), 10, 1e-12, "length")
 	mid := line.At(0.5)
@@ -87,7 +87,7 @@ func TestLine3DistanceToLine(t *testing.T) {
 
 func TestOrientedBoxContains(t *testing.T) {
 	var obb OrientedBox
-	obb.OrientedBox()
+	obb.Constructor()
 	obb.Set(
 		&VECTOR4_ZERO,
 		&Vector4{X: 1, Y: 1, Z: 1, W: 1},
@@ -125,7 +125,7 @@ func TestOrientedBoxIntersect(t *testing.T) {
 	assertTrue(t, !a.IntersectsOrientedBox(&c), "separated")
 
 	var sphere Sphere
-	sphere.Sphere(&VECTOR4_ZERO, 0.5)
+	sphere.Constructor(&VECTOR4_ZERO, 0.5)
 	assertTrue(t, a.IntersectsSphere(&sphere), "sphere")
 }
 
@@ -152,7 +152,7 @@ func TestFrustumContains(t *testing.T) {
 	assertTrue(t, !frustum.ContainsPoint(&Vector4{X: 0, Y: 0, Z: 2, W: 1}), "outside z")
 
 	var sphere Sphere
-	sphere.Sphere(&VECTOR4_ZERO, 0.2)
+	sphere.Constructor(&VECTOR4_ZERO, 0.2)
 	assertTrue(t, frustum.IntersectsSphere(&sphere), "sphere")
 	assertTrue(t, frustum.ContainsSphere(&sphere), "contains sphere")
 
@@ -165,8 +165,10 @@ func TestFrustumFromViewProj(t *testing.T) {
 	eye := Vector4{X: 0, Y: 0, Z: 5, W: 1}
 	target := VECTOR4_ZERO
 	up := VECTOR4_Y_AXIS
-	view := CreateLookAt(&eye, &target, &up)
-	proj := CreatePerspectiveFOV(60, 1, 0.5, 100)
+	var view Matrix4x4
+	view.ConstructorLookAt(&eye, &target, &up)
+	var proj Matrix4x4
+	proj.ConstructorPerspectiveFOV(60, 1, 0.5, 100)
 
 	var frustum Frustum
 	frustum.SetFromMatrix(&proj, &view)
@@ -181,7 +183,8 @@ func TestFrustumFromViewProj(t *testing.T) {
 }
 
 func TestFrustumOrtho(t *testing.T) {
-	proj := CreateOrtho(10, 10, 0.1, 100)
+	var proj Matrix4x4
+	proj.ConstructorOrtho(10, 10, 0.1, 100)
 	view := Matrix4x4{}
 	view.Identity()
 	var frustum Frustum

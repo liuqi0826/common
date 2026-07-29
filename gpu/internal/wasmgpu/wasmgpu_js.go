@@ -438,6 +438,10 @@ func (this *Device) CreateQuerySet(typ string, count uint32) (hal.QuerySet, erro
 	_ = count
 	return nil, fmt.Errorf("wasmgpu: CreateQuerySet not implemented")
 }
+func (this *Device) CreateSampler(desc *hal.SamplerDescriptor) (hal.Sampler, error) {
+	_ = desc
+	return nil, fmt.Errorf("wasmgpu: CreateSampler not implemented")
+}
 func (this *Device) Destroy() {
 	if !this.v.IsUndefined() && !this.v.IsNull() {
 		this.v.Call("destroy")
@@ -465,6 +469,21 @@ func (this *Queue) WriteBuffer(buffer hal.Buffer, offset uint64, data []byte) er
 	js.CopyBytesToJS(u8, data)
 	this.v.Call("writeBuffer", buf.v, offset, u8)
 	return nil
+}
+func (this *Queue) WriteTexture(tex hal.Texture, mipLevel, originX, originY, originZ uint32, data []byte, offset uint64, bytesPerRow, rowsPerImage, width, height, depth uint32) error {
+	_ = tex
+	_ = mipLevel
+	_ = originX
+	_ = originY
+	_ = originZ
+	_ = data
+	_ = offset
+	_ = bytesPerRow
+	_ = rowsPerImage
+	_ = width
+	_ = height
+	_ = depth
+	return fmt.Errorf("wasmgpu: WriteTexture not implemented")
 }
 func (this *Queue) GetTimestampPeriod() float64 {
 	if this == nil || this.v.IsUndefined() || this.v.IsNull() {

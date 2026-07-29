@@ -35,7 +35,8 @@ func decodeOGG(data []byte) (*PCM, error) {
 		return nil, ErrInvalid
 	}
 	frames := len(samples) / ch
-	pcm := CreatePCM(ch, frames, rate)
+	pcm := &PCM{}
+	pcm.Constructor(ch, frames, rate)
 	for i := 0; i < frames; i++ {
 		for c := 0; c < ch; c++ {
 			pcm.Channels[c][i] = samples[i*ch+c]

@@ -229,6 +229,22 @@ func (this *Queue) WriteBuffer(buffer hal.Buffer, offset uint64, data []byte) er
 	return nil
 }
 
+func (this *Queue) WriteTexture(tex hal.Texture, mipLevel, originX, originY, originZ uint32, data []byte, offset uint64, bytesPerRow, rowsPerImage, width, height, depth uint32) error {
+	_ = tex
+	_ = mipLevel
+	_ = originX
+	_ = originY
+	_ = originZ
+	_ = data
+	_ = offset
+	_ = bytesPerRow
+	_ = rowsPerImage
+	_ = width
+	_ = height
+	_ = depth
+	return fmt.Errorf("vulkan: WriteTexture not implemented")
+}
+
 type Buffer struct {
 	size   uint64
 	buffer uintptr // VkBuffer

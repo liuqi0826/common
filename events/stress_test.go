@@ -40,7 +40,8 @@ func TestStress10kRegisterDispatchUnregister(t *testing.T) {
 		t.Skip("skipping stress in -short")
 	}
 
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	var hits atomic.Uint64
 	handler := stressHandler(&hits)
@@ -103,7 +104,8 @@ func TestStressRandomMix(t *testing.T) {
 		t.Skip("skipping stress in -short")
 	}
 
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	var hits atomic.Uint64
 	handler := stressHandler(&hits)
@@ -180,7 +182,8 @@ func TestStressMemoryLeak(t *testing.T) {
 	const cycles = 8
 
 	for c := 0; c < cycles; c++ {
-		d := CreateEventDispatcher(nil)
+		d := &EventDispatcher{}
+		d.Constructor(nil)
 		var hits atomic.Uint64
 		handler := stressHandler(&hits)
 		targets := make([]*int, stressListenerN)
@@ -266,7 +269,8 @@ func BenchmarkAddRemove10k(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		d := CreateEventDispatcher(nil)
+		d := &EventDispatcher{}
+		d.Constructor(nil)
 		for j := 0; j < stressListenerN; j++ {
 			d.AddEventListener(types[j], handler, targets[j])
 		}
@@ -277,7 +281,8 @@ func BenchmarkAddRemove10k(b *testing.B) {
 }
 
 func BenchmarkDispatch10kListeners(b *testing.B) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 	handler := func(*Event) {}
 	typ := MESSAGE
 	for i := 0; i < stressListenerN; i++ {

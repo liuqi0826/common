@@ -2,9 +2,9 @@ package cursor
 
 import "testing"
 
-func TestCreateStandard(t *testing.T) {
-	c, err := CreateStandard(Hand)
-	if err != nil {
+func TestConstructor(t *testing.T) {
+	c := &Cursor{}
+	if err := c.Constructor(Hand); err != nil {
 		t.Fatal(err)
 	}
 	if c.Handle() == 0 {

@@ -12,7 +12,7 @@ type Euler struct {
 	Order string
 }
 
-func (this *Euler) Euler() {
+func (this *Euler) Constructor() {
 	this.X = 0
 	this.Y = 0
 	this.Z = 0

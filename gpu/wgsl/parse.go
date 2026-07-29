@@ -359,24 +359,26 @@ func (this *parser) parseGlobalVar(attrs []Attribute) (GlobalVar, error) {
 	if kw.text != "var" {
 		return g, fmt.Errorf("wgsl: line %d:%d: expected var, got %q", kw.line, kw.col, kw.text)
 	}
-	if _, err := this.eat(tokLt); err != nil {
-		return g, err
-	}
-	space, err := this.eat(tokIdent)
-	if err != nil {
-		return g, err
-	}
-	g.AddressSpace = space.text
-	if this.cur().kind == tokComma {
+	// var<uniform|storage[, access]> name : type;
+	// 或 var name : texture_2d<f32>|sampler;（无地址空间）
+	if this.cur().kind == tokLt {
 		this.i++
-		access, err := this.eat(tokIdent)
+		space, err := this.eat(tokIdent)
 		if err != nil {
 			return g, err
 		}
-		g.Access = access.text
-	}
-	if _, err := this.eat(tokGt); err != nil {
-		return g, err
+		g.AddressSpace = space.text
+		if this.cur().kind == tokComma {
+			this.i++
+			access, err := this.eat(tokIdent)
+			if err != nil {
+				return g, err
+			}
+			g.Access = access.text
+		}
+		if _, err := this.eat(tokGt); err != nil {
+			return g, err
+		}
 	}
 	name, err := this.eat(tokIdent)
 	if err != nil {

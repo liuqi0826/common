@@ -6,7 +6,7 @@ type Triangle struct {
 	Vector [3]*Vector4
 }
 
-func (this *Triangle) Triangle(v0, v1, v2 *Vector4) {
+func (this *Triangle) Constructor(v0, v1, v2 *Vector4) {
 	this.Vector = [3]*Vector4{}
 	if v0 != nil {
 		vct := v0.Clone()
@@ -30,7 +30,7 @@ func (this *Triangle) Triangle(v0, v1, v2 *Vector4) {
 
 func (this *Triangle) Clone() Triangle {
 	var t Triangle
-	t.Triangle(this.Vector[0], this.Vector[1], this.Vector[2])
+	t.Constructor(this.Vector[0], this.Vector[1], this.Vector[2])
 	return t
 }
 

@@ -3,15 +3,16 @@ package utils
 import (
 	"bytes"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 )
 
 func TestLoggerLevels(t *testing.T) {
 	var buf bytes.Buffer
-	SetDefaultLogger(CreateLogger(&buf, slog.LevelDebug))
+	SetDefaultLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() {
-		SetDefaultLogger(CreateLogger(nil, slog.LevelInfo))
+		SetDefaultLogger(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	})
 
 	Debug("dbg", "k", 1)
@@ -29,7 +30,7 @@ func TestLoggerLevels(t *testing.T) {
 
 func TestJSONLogger(t *testing.T) {
 	var buf bytes.Buffer
-	l := CreateJSONLogger(&buf, slog.LevelInfo)
+	l := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	l.Info("hello", "n", 7)
 	if !strings.Contains(buf.String(), `"msg":"hello"`) {
 		t.Fatalf("json log: %s", buf.String())
@@ -38,9 +39,9 @@ func TestJSONLogger(t *testing.T) {
 
 func TestWithLogger(t *testing.T) {
 	var buf bytes.Buffer
-	SetDefaultLogger(CreateLogger(&buf, slog.LevelInfo))
+	SetDefaultLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	t.Cleanup(func() {
-		SetDefaultLogger(CreateLogger(nil, slog.LevelInfo))
+		SetDefaultLogger(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	})
 	With("svc", "utils").Info("ready")
 	if !strings.Contains(buf.String(), "svc=utils") {

@@ -47,7 +47,7 @@ type Vector2 struct {
 	Y float64
 }
 
-func (this *Vector2) Vector2() {
+func (this *Vector2) Constructor() {
 	this.X = 0.0
 	this.Y = 0.0
 }

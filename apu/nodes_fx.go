@@ -17,20 +17,18 @@ type BiquadFilterNode struct {
 	y1, y2 []float64
 }
 
-func newBiquadFilterNode(ctx *AudioContext) *BiquadFilterNode {
+func (this *BiquadFilterNode) Constructor(ctx *AudioContext) {
 	ch := ctx.channels
-	return &BiquadFilterNode{
-		nodeCore:  newNodeCore(ctx, 1, 1, ch),
-		Type:      FilterLowpass,
-		Frequency: newAudioParam(350, 0, ctx.sampleRate/2),
-		Detune:    newAudioParam(0, -4800, 4800),
-		Q:         newAudioParam(1, 0.0001, 1000),
-		Gain:      newAudioParam(0, -40, 40),
-		x1:        make([]float64, ch),
-		x2:        make([]float64, ch),
-		y1:        make([]float64, ch),
-		y2:        make([]float64, ch),
-	}
+	this.nodeCore = newNodeCore(ctx, 1, 1, ch)
+	this.Type = FilterLowpass
+	this.Frequency = newAudioParam(350, 0, ctx.sampleRate/2)
+	this.Detune = newAudioParam(0, -4800, 4800)
+	this.Q = newAudioParam(1, 0.0001, 1000)
+	this.Gain = newAudioParam(0, -40, 40)
+	this.x1 = make([]float64, ch)
+	this.x2 = make([]float64, ch)
+	this.y1 = make([]float64, ch)
+	this.y2 = make([]float64, ch)
 }
 
 func (this *BiquadFilterNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {
@@ -162,7 +160,7 @@ type DelayNode struct {
 	writePos  int
 }
 
-func newDelayNode(ctx *AudioContext, maxDelayTime float64) *DelayNode {
+func (this *DelayNode) Constructor(ctx *AudioContext, maxDelayTime float64) {
 	if maxDelayTime <= 0 {
 		maxDelayTime = 1
 	}
@@ -175,12 +173,10 @@ func newDelayNode(ctx *AudioContext, maxDelayTime float64) *DelayNode {
 	for i := range buf {
 		buf[i] = make([]float32, maxSamples)
 	}
-	return &DelayNode{
-		nodeCore:  newNodeCore(ctx, 1, 1, ch),
-		DelayTime: newAudioParam(0, 0, maxDelayTime),
-		maxDelay:  maxDelayTime,
-		buf:       buf,
-	}
+	this.nodeCore = newNodeCore(ctx, 1, 1, ch)
+	this.DelayTime = newAudioParam(0, 0, maxDelayTime)
+	this.maxDelay = maxDelayTime
+	this.buf = buf
 }
 
 func (this *DelayNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {
@@ -245,11 +241,9 @@ type StereoPannerNode struct {
 	Pan *AudioParam
 }
 
-func newStereoPannerNode(ctx *AudioContext) *StereoPannerNode {
-	return &StereoPannerNode{
-		nodeCore: newNodeCore(ctx, 1, 1, 2),
-		Pan:      newAudioParam(0, -1, 1),
-	}
+func (this *StereoPannerNode) Constructor(ctx *AudioContext) {
+	this.nodeCore = newNodeCore(ctx, 1, 1, 2)
+	this.Pan = newAudioParam(0, -1, 1)
 }
 
 func (this *StereoPannerNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {
@@ -308,16 +302,14 @@ type AnalyserNode struct {
 	write   int
 }
 
-func newAnalyserNode(ctx *AudioContext) *AnalyserNode {
+func (this *AnalyserNode) Constructor(ctx *AudioContext) {
 	fft := 2048
-	return &AnalyserNode{
-		nodeCore:              newNodeCore(ctx, 1, 1, ctx.channels),
-		FFTSize:               fft,
-		MinDecibels:           -100,
-		MaxDecibels:           -30,
-		SmoothingTimeConstant: 0.8,
-		timeBuf:               make([]float32, fft),
-	}
+	this.nodeCore = newNodeCore(ctx, 1, 1, ctx.channels)
+	this.FFTSize = fft
+	this.MinDecibels = -100
+	this.MaxDecibels = -30
+	this.SmoothingTimeConstant = 0.8
+	this.timeBuf = make([]float32, fft)
 }
 
 func (this *AnalyserNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {

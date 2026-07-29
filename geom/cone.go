@@ -9,8 +9,8 @@ type Cone struct {
 	Height float64
 }
 
-func (this *Cone) Cone(radius, height float64) {
-	this.Center.Vector4()
+func (this *Cone) Constructor(radius, height float64) {
+	this.Center.Constructor()
 	this.Radius = radius
 	this.Height = height
 }
@@ -144,7 +144,7 @@ func (this *Cone) GetBoundingBox() Box {
 	min := Vector4{X: this.Center.X - r, Y: this.Center.Y - half, Z: this.Center.Z - r, W: 1}
 	max := Vector4{X: this.Center.X + r, Y: this.Center.Y + half, Z: this.Center.Z + r, W: 1}
 	var box Box
-	box.Box(&min, &max)
+	box.Constructor(&min, &max)
 	return box
 }
 

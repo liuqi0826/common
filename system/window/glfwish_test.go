@@ -7,7 +7,9 @@ import (
 )
 
 func TestShouldCloseAndInputAliases(t *testing.T) {
-	w := CreateDetached()
+	w := &Window{}
+	w.ConstructorDetached()
+	DefaultManager().Attach(w)
 	defer w.Close()
 
 	if w.ShouldClose() {
@@ -34,14 +36,16 @@ func TestShouldCloseAndInputAliases(t *testing.T) {
 }
 
 func TestCursorModeDetached(t *testing.T) {
-	w := CreateDetached()
+	w := &Window{}
+	w.ConstructorDetached()
+	DefaultManager().Attach(w)
 	defer w.Close()
 	w.SetCursorMode(cursor.Hidden)
 	if w.CursorMode() != cursor.Hidden {
 		t.Fatal(w.CursorMode())
 	}
-	c, err := cursor.CreateStandard(cursor.Hand)
-	if err != nil {
+	c := &cursor.Cursor{}
+	if err := c.Constructor(cursor.Hand); err != nil {
 		t.Fatal(err)
 	}
 	w.SetCursor(c) // detached: no-op

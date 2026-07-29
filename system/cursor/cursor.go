@@ -28,13 +28,15 @@ type Cursor struct {
 	shape  Shape
 }
 
-// CreateStandard 创建标准形状光标。
-func CreateStandard(shape Shape) (*Cursor, error) {
+// Constructor 初始化标准形状光标。
+func (this *Cursor) Constructor(shape Shape) error {
 	h, err := platformCreateStandard(shape)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return &Cursor{handle: h, shape: shape}, nil
+	this.handle = h
+	this.shape = shape
+	return nil
 }
 
 // Handle 平台句柄（供 window 绑定）。

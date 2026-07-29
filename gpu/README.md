@@ -71,7 +71,11 @@ $env:GOOS="js"; $env:GOARCH="wasm"; go test -c ./gpu/internal/wasmgpu/
 ## 最小示例
 
 ```go
-win, err := window.CreateWindow(window.Config{Title: "demo", Width: 800, Height: 600})
+win := &window.Window{}
+if err := win.Constructor(window.Config{Title: "demo", Width: 800, Height: 600}); err != nil {
+    log.Fatal(err)
+}
+window.DefaultManager().Attach(win)
 inst, err := webgpu.CreateInstance(nil)
 adapter, err := inst.RequestAdapter(ctx, nil)
 device, err := adapter.RequestDevice(ctx, nil)

@@ -18,11 +18,10 @@ type MemoryKV struct {
 	state atomic.Int32
 }
 
-// CreateMemoryKV 创建内存 KV。
-func CreateMemoryKV() *MemoryKV {
-	m := &MemoryKV{data: make(map[string]memoryEntry)}
-	m.state.Store(stateConnected)
-	return m
+// Constructor 初始化内存 KV。
+func (this *MemoryKV) Constructor() {
+	this.data = make(map[string]memoryEntry)
+	this.state.Store(stateConnected)
 }
 
 func (this *MemoryKV) Backend() string { return "memory" }

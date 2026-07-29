@@ -34,7 +34,8 @@ func decodeFLAC(data []byte) (*PCM, error) {
 		return nil, ErrInvalid
 	}
 	frames := len(planar[0])
-	pcm := CreatePCM(ch, frames, rate)
+	pcm := &PCM{}
+	pcm.Constructor(ch, frames, rate)
 	bps := int(info.BitsPerSample)
 	if bps == 0 {
 		bps = 16

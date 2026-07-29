@@ -13,7 +13,7 @@ type Box struct {
 	Max Vector4
 }
 
-func (this *Box) Box(min, max *Vector4) {
+func (this *Box) Constructor(min, max *Vector4) {
 	this.Min = min.Clone()
 	this.Max = max.Clone()
 }

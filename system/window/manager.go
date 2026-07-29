@@ -8,7 +8,7 @@ import (
 
 // Manager 登记已打开窗口，维护焦点，并提供跨窗口派发 / 统一轮询。
 type Manager struct {
-	*events.EventDispatcher
+	events.EventDispatcher
 
 	mu      sync.Mutex
 	list    []*Window
@@ -17,56 +17,38 @@ type Manager struct {
 	nextID  int
 }
 
-// CreateManager 创建独立窗口管理器（一般使用包级 DefaultManager / CreateWindow）。
-func CreateManager() *Manager {
-	m := &Manager{
-		byID: make(map[int]*Window),
-	}
-	m.EventDispatcher = events.CreateEventDispatcher(m)
-	return m
+// Constructor 初始化窗口管理器。
+func (this *Manager) Constructor() {
+	this.byID = make(map[int]*Window)
+	this.EventDispatcher.Constructor(this)
 }
 
-var defaultManager = CreateManager()
+var defaultManager = func() *Manager {
+	m := &Manager{}
+	m.Constructor()
+	return m
+}()
 
 // DefaultManager 返回包级默认管理器。
 func DefaultManager() *Manager {
 	return defaultManager
 }
 
-// CreateWindow 在默认管理器上创建 OS 窗口并登记。
-func CreateWindow(cfg Config) (*Window, error) {
-	return defaultManager.CreateWindow(cfg)
+// Attach 将已构造的窗口登记到本管理器。
+func (this *Manager) Attach(w *Window) {
+	if this == nil || w == nil {
+		return
+	}
+	title := w.title
+	if title == "" {
+		title = "gpu"
+	}
+	this.register(w, title)
 }
 
-// CreateDetached 在默认管理器上创建无 OS 表面的窗口（Inject / 测试）并登记。
-func CreateDetached() *Window {
-	return defaultManager.CreateDetached()
-}
-
-// CreateWindow 创建窗口，attach 输入，并登记到本管理器。
-func (this *Manager) CreateWindow(cfg Config) (*Window, error) {
-	if this == nil {
-		return nil, errNilManager
-	}
-	cfg = normalizeConfig(cfg)
-	i, err := newImpl(cfg)
-	if err != nil {
-		return nil, err
-	}
-	w := newWindow(i)
-	i.attach(w)
-	this.register(w, cfg.Title)
-	return w, nil
-}
-
-// CreateDetached 创建仅事件/Inject 的窗口并登记。
-func (this *Manager) CreateDetached() *Window {
-	if this == nil {
-		return nil
-	}
-	w := newWindow(nil)
-	this.register(w, "detached")
-	return w
+// Register 将窗口登记到本管理器并设置标题。
+func (this *Manager) Register(w *Window, title string) {
+	this.register(w, title)
 }
 
 var errNilManager = errString("window: nil Manager")
@@ -122,9 +104,9 @@ func (this *Manager) unregister(w *Window) {
 	w.manager = nil
 	this.mu.Unlock()
 
-	ev := events.CreateEvent(events.WINDOW_CLOSE_REQUEST, &events.WindowEventData{
+	ev := &events.Event{Type: events.WINDOW_CLOSE_REQUEST, Data: &events.WindowEventData{
 		WindowTitle: w.title,
-	})
+	}}
 	ev.Target = w
 	this.DispatchEvent(ev)
 }
@@ -145,12 +127,12 @@ func (this *Manager) noteFocus(w *Window, focused bool) {
 	if focused {
 		typ = events.WINDOW_FOCUS
 	}
-	ev := events.CreateEvent(typ, &events.WindowFocusEventData{Focused: focused})
+	ev := &events.Event{Type: typ, Data: &events.WindowFocusEventData{Focused: focused}}
 	ev.Target = w
 	this.DispatchEvent(ev)
 }
 
-// Focused 返回当前键盘焦点窗口（无则 nil）。
+// Focused 返回当前焦点窗口，可能为 nil。
 func (this *Manager) Focused() *Window {
 	if this == nil {
 		return nil
@@ -160,7 +142,7 @@ func (this *Manager) Focused() *Window {
 	return this.focused
 }
 
-// Windows 返回已登记窗口快照（顺序为创建序）。
+// Windows 返回已登记窗口快照。
 func (this *Manager) Windows() []*Window {
 	if this == nil {
 		return nil
@@ -172,7 +154,7 @@ func (this *Manager) Windows() []*Window {
 	return out
 }
 
-// Len 已登记窗口数量。
+// Len 返回已登记窗口数。
 func (this *Manager) Len() int {
 	if this == nil {
 		return 0
@@ -182,7 +164,7 @@ func (this *Manager) Len() int {
 	return len(this.list)
 }
 
-// WindowByID 按登记 ID 查找。
+// WindowByID 按 ID 查找。
 func (this *Manager) WindowByID(id int) *Window {
 	if this == nil {
 		return nil
@@ -192,8 +174,7 @@ func (this *Manager) WindowByID(id int) *Window {
 	return this.byID[id]
 }
 
-// PollAll 抽取所有已登记 OS 窗口的消息（多窗口主循环应每帧调用）。
-// 输入事件在泵内直接派发到各 Window；返回值汇总各窗本帧生命周期事件。
+// PollAll 轮询所有带 OS 表面的窗口事件。
 func (this *Manager) PollAll() map[*Window][]Event {
 	wins := this.Windows()
 	out := make(map[*Window][]Event, len(wins))
@@ -206,7 +187,7 @@ func (this *Manager) PollAll() map[*Window][]Event {
 	return out
 }
 
-// Broadcast 向所有已登记窗口派发同一类型事件。
+// Broadcast 向所有已登记窗口派发事件。
 func (this *Manager) Broadcast(typ string, data any) {
 	for _, w := range this.Windows() {
 		if w == nil {
@@ -216,7 +197,7 @@ func (this *Manager) Broadcast(typ string, data any) {
 	}
 }
 
-// DispatchToFocused 向焦点窗口派发；无焦点则忽略。
+// DispatchToFocused 仅向焦点窗口派发。
 func (this *Manager) DispatchToFocused(typ string, data any) {
 	f := this.Focused()
 	if f == nil {
@@ -225,7 +206,7 @@ func (this *Manager) DispatchToFocused(typ string, data any) {
 	f.emit(typ, data)
 }
 
-// PollGamepads 在焦点窗口上轮询手柄；无焦点则选第一扇已登记窗。
+// PollGamepads 在焦点窗口（或首个窗口）上轮询手柄。
 func (this *Manager) PollGamepads() {
 	f := this.Focused()
 	if f == nil {
@@ -240,11 +221,11 @@ func (this *Manager) PollGamepads() {
 
 // —— 包级便捷 ——
 
-// Focused 默认管理器当前焦点窗口。
+// Focused 默认管理器的焦点窗口。
 func Focused() *Window { return defaultManager.Focused() }
 
-// Windows 默认管理器窗口列表。
+// Windows 默认管理器的窗口列表。
 func Windows() []*Window { return defaultManager.Windows() }
 
-// PollAll 默认管理器统一轮询。
+// PollAll 默认管理器轮询。
 func PollAll() map[*Window][]Event { return defaultManager.PollAll() }

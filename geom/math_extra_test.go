@@ -95,10 +95,10 @@ func TestHitInfoRaycast(t *testing.T) {
 	origin := Vector4{X: -5, Y: 0, Z: 0, W: 1}
 	dir := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	var ray Ray
-	ray.Ray(&origin, &dir)
+	ray.Constructor(&origin, &dir)
 
 	var sphere Sphere
-	sphere.Sphere(&VECTOR4_ZERO, 1)
+	sphere.Constructor(&VECTOR4_ZERO, 1)
 	hit := ray.RaycastSphere(&sphere)
 	assertTrue(t, hit.IsHit(), "sphere hit")
 	assertNear(t, hit.Point.X, -1, 1e-9, "point")
@@ -122,19 +122,20 @@ func TestHitInfoPlaneTriangle(t *testing.T) {
 	origin := Vector4{X: 0, Y: 0, Z: 5, W: 1}
 	dir := Vector4{X: 0, Y: 0, Z: -1, W: 1}
 	var ray Ray
-	ray.Ray(&origin, &dir)
+	ray.Constructor(&origin, &dir)
 
-	plane := CreatePlaneFromPoints(
+	var plane Plane
+	plane.ConstructorFromPoints(
 		&Vector4{X: 0, Y: 0, Z: 0, W: 1},
 		&Vector4{X: 1, Y: 0, Z: 0, W: 1},
 		&Vector4{X: 0, Y: 1, Z: 0, W: 1},
 	)
-	hit := ray.RaycastPlane(plane)
+	hit := ray.RaycastPlane(&plane)
 	assertTrue(t, hit.IsHit(), "plane")
 	assertNear(t, hit.Point.Z, 0, 1e-9, "z")
 
 	var tri Triangle
-	tri.Triangle(
+	tri.Constructor(
 		&Vector4{X: -1, Y: -1, Z: 0, W: 1},
 		&Vector4{X: 1, Y: -1, Z: 0, W: 1},
 		&Vector4{X: 0, Y: 1, Z: 0, W: 1},

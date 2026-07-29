@@ -78,7 +78,24 @@ func (this *device) CreateTexture(desc *TextureDescriptor) (Texture, error) {
 }
 
 func (this *device) CreateSampler(desc *SamplerDescriptor) (Sampler, error) {
-	return nil, this.wrapErr(ErrNotImplemented)
+	hd := &backend.SamplerDescriptor{}
+	if desc != nil {
+		hd.AddressModeU = string(desc.AddressModeU)
+		hd.AddressModeV = string(desc.AddressModeV)
+		hd.AddressModeW = string(desc.AddressModeW)
+		hd.MagFilter = string(desc.MagFilter)
+		hd.MinFilter = string(desc.MinFilter)
+		hd.MipmapFilter = string(desc.MipmapFilter)
+	}
+	s, err := this.b.CreateSampler(hd)
+	if err != nil {
+		return nil, this.wrapErr(err)
+	}
+	label := ""
+	if desc != nil {
+		label = desc.Label
+	}
+	return &sampler{b: s, label: label}, nil
 }
 
 func (this *device) CreateBindGroupLayout(desc *BindGroupLayoutDescriptor) (BindGroupLayout, error) {
@@ -96,6 +113,12 @@ func (this *device) CreateBindGroupLayout(desc *BindGroupLayoutDescriptor) (Bind
 			if be.BufferType == "" {
 				be.BufferType = "uniform"
 			}
+		}
+		if e.Texture != nil {
+			be.Texture = true
+		}
+		if e.Sampler != nil {
+			be.Sampler = true
 		}
 		entries = append(entries, be)
 	}
@@ -149,6 +172,20 @@ func (this *device) CreateBindGroup(desc *BindGroupDescriptor) (BindGroup, error
 				return nil, this.validationError("CreateBindGroup: invalid buffer entry")
 			}
 			be.Buffer = buf.b
+		}
+		if e.TextureView != nil {
+			tv, ok := e.TextureView.(*textureView)
+			if !ok {
+				return nil, this.validationError("CreateBindGroup: invalid texture view entry")
+			}
+			be.TextureView = tv.b
+		}
+		if e.Sampler != nil {
+			s, ok := e.Sampler.(*sampler)
+			if !ok {
+				return nil, this.validationError("CreateBindGroup: invalid sampler entry")
+			}
+			be.Sampler = s.b
 		}
 		entries = append(entries, be)
 	}
@@ -267,6 +304,22 @@ func (this *device) CreateRenderPipeline(desc *RenderPipelineDescriptor) (Render
 	}
 	bd.SampleCount = desc.Multisample.Count
 	bd.SampleMask = desc.Multisample.Mask
+	bd.CullMode = string(desc.Primitive.CullMode)
+	if desc.Fragment != nil && len(desc.Fragment.Targets) > 0 && desc.Fragment.Targets[0].Blend != nil {
+		bl := desc.Fragment.Targets[0].Blend
+		bd.Blend = &backend.BlendState{
+			Color: backend.BlendComponent{
+				Operation: string(bl.Color.Operation),
+				SrcFactor: string(bl.Color.SrcFactor),
+				DstFactor: string(bl.Color.DstFactor),
+			},
+			Alpha: backend.BlendComponent{
+				Operation: string(bl.Alpha.Operation),
+				SrcFactor: string(bl.Alpha.SrcFactor),
+				DstFactor: string(bl.Alpha.DstFactor),
+			},
+		}
+	}
 	p, err := this.b.CreateRenderPipeline(bd)
 	if err != nil {
 		return nil, this.wrapErr(err)
@@ -360,7 +413,26 @@ func (this *queue) WriteBuffer(buf Buffer, offset uint64, data []byte) error {
 }
 
 func (this *queue) WriteTexture(dest *ImageCopyTexture, data []byte, layout *ImageCopyBuffer, size Extent3D) error {
-	return ErrNotImplemented
+	if dest == nil || dest.Texture == nil {
+		return ErrValidation
+	}
+	tex, ok := dest.Texture.(*texture)
+	if !ok {
+		return ErrValidation
+	}
+	var bytesPerRow, rowsPerImage uint32
+	var offset uint64
+	if layout != nil {
+		bytesPerRow = layout.BytesPerRow
+		rowsPerImage = layout.RowsPerImage
+		offset = layout.Offset
+	}
+	depth := size.DepthOrArrayLayers
+	if depth == 0 {
+		depth = 1
+	}
+	return this.b.WriteTexture(tex.b, dest.MipLevel, dest.Origin.X, dest.Origin.Y, dest.Origin.Z,
+		data, offset, bytesPerRow, rowsPerImage, size.Width, size.Height, depth)
 }
 
 func (this *queue) CopyExternalImageToTexture() error { return ErrNotImplemented }
@@ -451,6 +523,14 @@ type textureView struct {
 
 func (this *textureView) Label() string         { return this.label }
 func (this *textureView) SetLabel(label string) { this.label = label }
+
+type sampler struct {
+	b     backend.Sampler
+	label string
+}
+
+func (this *sampler) Label() string         { return this.label }
+func (this *sampler) SetLabel(label string) { this.label = label }
 
 type shaderModule struct {
 	b     backend.ShaderModule

@@ -9,7 +9,7 @@ func TestBoxBasics(t *testing.T) {
 	min := Vector4{X: -1, Y: -2, Z: -3, W: 1}
 	max := Vector4{X: 1, Y: 2, Z: 3, W: 1}
 	var box Box
-	box.Box(&min, &max)
+	box.Constructor(&min, &max)
 
 	c := box.GetCenter()
 	assertNear(t, c.X, 0, 1e-12, "center x")
@@ -49,7 +49,8 @@ func TestBoxExpandApply(t *testing.T) {
 	assertNear(t, box.Min.X, -1, 1e-12, "expand min")
 	assertNear(t, box.Max.Y, 2, 1e-12, "expand max")
 
-	mtx := CreateTranslationMatrix(1, 0, 0)
+	var mtx Matrix4x4
+	mtx.ConstructorTranslation(1, 0, 0)
 	box.ApplyMatrix4(&mtx)
 	assertNear(t, box.Min.X, 0, 1e-12, "apply min x")
 	assertNear(t, box.Max.X, 2, 1e-12, "apply max x")
@@ -57,13 +58,13 @@ func TestBoxExpandApply(t *testing.T) {
 
 func TestSphere(t *testing.T) {
 	var s Sphere
-	s.Sphere(&VECTOR4_ZERO, 2)
+	s.Constructor(&VECTOR4_ZERO, 2)
 	assertTrue(t, s.ContainsPoint(&Vector4{X: 1, Y: 0, Z: 0, W: 1}), "inside")
 	assertTrue(t, !s.ContainsPoint(&Vector4{X: 3, Y: 0, Z: 0, W: 1}), "outside")
 	assertNear(t, s.DistanceToPoint(&Vector4{X: 5, Y: 0, Z: 0, W: 1}), 3, 1e-12, "distance")
 
 	var other Sphere
-	other.Sphere(&Vector4{X: 3, Y: 0, Z: 0, W: 1}, 2)
+	other.Constructor(&Vector4{X: 3, Y: 0, Z: 0, W: 1}, 2)
 	assertTrue(t, s.IntersectsSphere(&other), "sphere intersect")
 
 	box := s.GetBoundingBox()
@@ -72,13 +73,13 @@ func TestSphere(t *testing.T) {
 
 func TestCapsule(t *testing.T) {
 	var c Capsule
-	c.Capsule(1, 4)
+	c.Constructor(1, 4)
 	assertTrue(t, c.ContainsPoint(&VECTOR4_ZERO), "center inside")
 	assertTrue(t, c.ContainsPoint(&Vector4{X: 0, Y: 1, Z: 0, W: 1}), "axis inside")
 	assertTrue(t, !c.ContainsPoint(&Vector4{X: 3, Y: 0, Z: 0, W: 1}), "far outside")
 
 	var s Sphere
-	s.Sphere(&Vector4{X: 1.5, Y: 0, Z: 0, W: 1}, 1)
+	s.Constructor(&Vector4{X: 1.5, Y: 0, Z: 0, W: 1}, 1)
 	assertTrue(t, c.IntersectsSphere(&s), "capsule-sphere")
 
 	bbox := c.GetBoundingBox()
@@ -109,7 +110,7 @@ func TestTriangle(t *testing.T) {
 	v1 := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	v2 := Vector4{X: 0, Y: 1, Z: 0, W: 1}
 	var tri Triangle
-	tri.Triangle(&v0, &v1, &v2)
+	tri.Constructor(&v0, &v1, &v2)
 
 	n := tri.GetNormal()
 	assertNear(t, math.Abs(n.Z), 1, 1e-9, "normal z")
@@ -129,7 +130,8 @@ func TestPlane(t *testing.T) {
 	p0 := Vector4{X: 0, Y: 0, Z: 0, W: 1}
 	p1 := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	p2 := Vector4{X: 0, Y: 1, Z: 0, W: 1}
-	plane := CreatePlaneFromPoints(&p0, &p1, &p2)
+	var plane Plane
+	plane.ConstructorFromPoints(&p0, &p1, &p2)
 
 	assertNear(t, plane.DistanceToPoint(&Vector4{X: 0, Y: 0, Z: 5, W: 1}), 5, 1e-9, "distance")
 	assertTrue(t, plane.ClassifyPoint(&Vector4{X: 0, Y: 0, Z: 1, W: 1}) == FRONT ||
@@ -141,7 +143,7 @@ func TestPlane(t *testing.T) {
 	origin := Vector4{X: 0, Y: 0, Z: 5, W: 1}
 	dir := Vector4{X: 0, Y: 0, Z: -1, W: 1}
 	var ray Ray
-	ray.Ray(&origin, &dir)
+	ray.Constructor(&origin, &dir)
 	hit := plane.IntersectRay(&ray)
 	assertTrue(t, hit != nil, "ray hit")
 	assertNear(t, hit.Z, 0, 1e-9, "hit z")
@@ -151,10 +153,10 @@ func TestRayIntersections(t *testing.T) {
 	origin := Vector4{X: -5, Y: 0, Z: 0, W: 1}
 	dir := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	var ray Ray
-	ray.Ray(&origin, &dir)
+	ray.Constructor(&origin, &dir)
 
 	var sphere Sphere
-	sphere.Sphere(&VECTOR4_ZERO, 1)
+	sphere.Constructor(&VECTOR4_ZERO, 1)
 	assertTrue(t, ray.IntersectSphere(&sphere), "sphere hit")
 	hp := ray.IntersectSphereWithHitPoint(&sphere)
 	assertTrue(t, hp != nil, "sphere hit point")
@@ -168,7 +170,7 @@ func TestRayIntersections(t *testing.T) {
 	v1 := Vector4{X: 0, Y: 1, Z: -1, W: 1}
 	v2 := Vector4{X: 0, Y: 1, Z: 1, W: 1}
 	var tri Triangle
-	tri.Triangle(&v0, &v1, &v2)
+	tri.Constructor(&v0, &v1, &v2)
 	assertTrue(t, ray.IntersectTriangle(&tri), "triangle hit")
 	hitTri := ray.IntersectTriangleWithHitPoint(&tri)
 	assertTrue(t, hitTri != nil, "triangle hit point")
@@ -179,7 +181,7 @@ func TestRayPointAtClone(t *testing.T) {
 	o := Vector4{X: 1, Y: 2, Z: 3, W: 1}
 	d := Vector4{X: 0, Y: 1, Z: 0, W: 1}
 	var ray Ray
-	ray.Ray(&o, &d)
+	ray.Constructor(&o, &d)
 	p := ray.At(2)
 	assertNear(t, p.Y, 4, 1e-12, "at")
 	c := ray.Clone()

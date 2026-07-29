@@ -5,6 +5,7 @@ package d3d12
 import (
 	"fmt"
 	"runtime"
+	"syscall"
 	"unsafe"
 )
 
@@ -33,8 +34,12 @@ const (
 	idxDeviceCreateDescriptorHeap             = 14
 	idxDeviceGetDescriptorHandleIncrementSize = 15
 	idxDeviceCreateRootSignature              = 16
+	idxDeviceCreateConstantBufferView         = 17
+	idxDeviceCreateShaderResourceView         = 18
+	idxDeviceCreateUnorderedAccessView        = 19
 	idxDeviceCreateRenderTargetView           = 20
 	idxDeviceCreateDepthStencilView           = 21
+	idxDeviceCreateSampler                    = 22
 	idxDeviceCreateCommittedResource          = 27
 	idxDeviceCreateFence                      = 36
 	idxDeviceCreateQueryHeap                  = 39
@@ -56,6 +61,7 @@ const (
 	idxListDrawIndexedInstanced              = 13
 	idxListDispatch                          = 14
 	idxListCopyBufferRegion                  = 15
+	idxListCopyTextureRegion                 = 16
 	idxListCopyTiles                         = 18
 	idxListResolveSubresource                = 19
 	idxListIASetPrimitiveTopology            = 20
@@ -65,8 +71,12 @@ const (
 	idxListOMSetStencilRef                   = 24
 	idxListSetPipelineState                  = 25
 	idxListResourceBarrier                   = 26
+	idxListExecuteBundle                     = 27
+	idxListSetDescriptorHeaps                = 28
 	idxListSetComputeRootSignature           = 29
 	idxListSetGraphicsRootSignature          = 30
+	idxListSetComputeRootDescriptorTable     = 31
+	idxListSetGraphicsRootDescriptorTable    = 32
 	idxListSetGraphicsRootConstantBufferView = 38
 	idxListSetComputeRootUnorderedAccessView = 41
 	idxListIASetIndexBuffer                  = 43
@@ -82,9 +92,11 @@ const (
 // ID3D12CommandAllocator 虚表：IUnknown(0-2)+Object(3-6)+DeviceChild(7)+Reset(8)
 const idxAllocatorReset = 8
 
-// ID3D12DescriptorHeap 虚表：IUnknown(0-2)+Object(3-6)+DeviceChild(7)+GetDesc(8)+GetCPUDescriptorHandleForHeapStart(9)
-const idxHeapGetCPUDescriptorHandleForHeapStart = 9
-
+// ID3D12DescriptorHeap 虚表：IUnknown(0-2)+Object(3-6)+DeviceChild(7)+GetDesc(8)+GetCPUDescriptorHandleForHeapStart(9)+GetGPUDescriptorHandleForHeapStart(10)
+const (
+	idxHeapGetCPUDescriptorHandleForHeapStart = 9
+	idxHeapGetGPUDescriptorHandleForHeapStart = 10
+)
 // ID3D12Fence 虚表：IUnknown(0-2)+Object(3-6)+DeviceChild(7)+GetCompletedValue(8)+SetEventOnCompletion(9)
 const (
 	idxFenceGetCompletedValue    = 8
@@ -202,6 +214,18 @@ func deviceCreateRenderTargetView(dev, resource unsafe.Pointer, dest d3d12CPUDes
 func deviceCreateDepthStencilView(dev, resource unsafe.Pointer, dest d3d12CPUDescriptorHandle) {
 	fn := slot(dev, idxDeviceCreateDepthStencilView)
 	_, _ = call(fn, uintptr(dev), uintptr(resource), 0, dest.Ptr)
+}
+
+func deviceCreateShaderResourceView(dev, resource unsafe.Pointer, dest d3d12CPUDescriptorHandle) {
+	fn := slot(dev, idxDeviceCreateShaderResourceView)
+	// pDesc=nil：根据资源创建默认 SRV
+	_, _ = call(fn, uintptr(dev), uintptr(resource), 0, dest.Ptr)
+}
+
+func deviceCreateSampler(dev unsafe.Pointer, desc *d3d12SamplerDesc, dest d3d12CPUDescriptorHandle) {
+	fn := slot(dev, idxDeviceCreateSampler)
+	_, _ = call(fn, uintptr(dev), uintptr(unsafe.Pointer(desc)), dest.Ptr)
+	runtime.KeepAlive(desc)
 }
 
 func deviceCreateFence(dev unsafe.Pointer, initial uint64, flags uint32) (unsafe.Pointer, error) {
@@ -370,6 +394,38 @@ func listSetGraphicsRootConstantBufferView(list unsafe.Pointer, rootParameterInd
 	_, _ = call(fn, uintptr(list), uintptr(rootParameterIndex), uintptr(bufferLocation))
 }
 
+func listSetDescriptorHeaps(list unsafe.Pointer, heaps []unsafe.Pointer) {
+	if len(heaps) == 0 {
+		return
+	}
+	fn := slot(list, idxListSetDescriptorHeaps)
+	_, _ = call(fn, uintptr(list), uintptr(len(heaps)), uintptr(unsafe.Pointer(&heaps[0])))
+	runtime.KeepAlive(heaps)
+}
+
+func listSetGraphicsRootDescriptorTable(list unsafe.Pointer, rootParameterIndex uint32, baseDescriptor d3d12GPUDescriptorHandle) {
+	fn := slot(list, idxListSetGraphicsRootDescriptorTable)
+	_, _ = call(fn, uintptr(list), uintptr(rootParameterIndex), uintptr(baseDescriptor.Ptr))
+}
+
+func listCopyTextureRegion(list unsafe.Pointer, dst *d3d12TextureCopyLocation, dstX, dstY, dstZ uint32, src *d3d12TextureCopyLocation, srcBox *d3d12Box) {
+	fn := slot(list, idxListCopyTextureRegion)
+	var boxPtr uintptr
+	if srcBox != nil {
+		boxPtr = uintptr(unsafe.Pointer(srcBox))
+	}
+	_, _ = call(fn,
+		uintptr(list),
+		uintptr(unsafe.Pointer(dst)),
+		uintptr(dstX), uintptr(dstY), uintptr(dstZ),
+		uintptr(unsafe.Pointer(src)),
+		boxPtr,
+	)
+	runtime.KeepAlive(dst)
+	runtime.KeepAlive(src)
+	runtime.KeepAlive(srcBox)
+}
+
 func listIASetPrimitiveTopology(list unsafe.Pointer, topology uint32) {
 	fn := slot(list, idxListIASetPrimitiveTopology)
 	_, _ = call(fn, uintptr(list), uintptr(topology))
@@ -427,22 +483,36 @@ func listIASetVertexBuffers(list unsafe.Pointer, startSlot uint32, views []d3d12
 }
 
 func resourceMap(res unsafe.Pointer, subresource uint32, readRange *d3d12Range, outData *unsafe.Pointer) error {
+	// 必须在 SyscallN 实参列表里做 Pointer→uintptr 转换；经 call(...uintptr) 提前转换
+	// 时，栈增长会使 Map 写到旧地址，调用方看到的 *outData 仍为 nil。
 	fn := slot(res, idxResourceMap)
-	var rangePtr uintptr
-	if readRange != nil {
-		rangePtr = uintptr(unsafe.Pointer(readRange))
+	if fn == 0 {
+		return fmt.Errorf("d3d12: nil Map")
 	}
-	r, _ := call(fn, uintptr(res), uintptr(subresource), rangePtr, uintptr(unsafe.Pointer(outData)))
+	r, _, _ := syscall.SyscallN(fn,
+		uintptr(res),
+		uintptr(subresource),
+		uintptr(unsafe.Pointer(readRange)),
+		uintptr(unsafe.Pointer(outData)),
+	)
+	runtime.KeepAlive(res)
+	runtime.KeepAlive(readRange)
+	runtime.KeepAlive(outData)
 	return hresult(r)
 }
 
 func resourceUnmap(res unsafe.Pointer, subresource uint32, writtenRange *d3d12Range) {
 	fn := slot(res, idxResourceUnmap)
-	var rangePtr uintptr
-	if writtenRange != nil {
-		rangePtr = uintptr(unsafe.Pointer(writtenRange))
+	if fn == 0 {
+		return
 	}
-	_, _ = call(fn, uintptr(res), uintptr(subresource), rangePtr)
+	_, _, _ = syscall.SyscallN(fn,
+		uintptr(res),
+		uintptr(subresource),
+		uintptr(unsafe.Pointer(writtenRange)),
+	)
+	runtime.KeepAlive(res)
+	runtime.KeepAlive(writtenRange)
 }
 
 func resourceGetGPUVirtualAddress(res unsafe.Pointer) uint64 {
@@ -461,6 +531,13 @@ func heapGetCPUDescriptorHandleForHeapStart(heap unsafe.Pointer) d3d12CPUDescrip
 	// 在 Win32 上，C 虚表使用隐藏的 RetVal 出参（而非经 RAX 返回）。
 	var handle d3d12CPUDescriptorHandle
 	fn := slot(heap, idxHeapGetCPUDescriptorHandleForHeapStart)
+	_, _ = call(fn, uintptr(heap), uintptr(unsafe.Pointer(&handle)))
+	return handle
+}
+
+func heapGetGPUDescriptorHandleForHeapStart(heap unsafe.Pointer) d3d12GPUDescriptorHandle {
+	var handle d3d12GPUDescriptorHandle
+	fn := slot(heap, idxHeapGetGPUDescriptorHandleForHeapStart)
 	_, _ = call(fn, uintptr(heap), uintptr(unsafe.Pointer(&handle)))
 	return handle
 }

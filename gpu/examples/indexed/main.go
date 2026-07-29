@@ -26,10 +26,12 @@ fn fs_main() -> @location(0) vec4f {
 `
 
 func main() {
-	win, err := window.CreateWindow(window.Config{Title: "gpu indexed", Width: 800, Height: 600})
-	if err != nil {
+	win := &window.Window{}
+	if err := win.Constructor(window.Config{Title: "gpu indexed", Width: 800, Height: 600}); err != nil {
+	
 		log.Fatal(err)
 	}
+	window.DefaultManager().Attach(win)
 	defer win.Close()
 
 	inst, err := webgpu.CreateInstance(nil)

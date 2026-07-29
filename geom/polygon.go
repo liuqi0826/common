@@ -7,7 +7,7 @@ type Polygon struct {
 	Points []Vector2
 }
 
-func (this *Polygon) Polygon(points []Vector2) {
+func (this *Polygon) Constructor(points []Vector2) {
 	this.Set(points)
 }
 
@@ -299,7 +299,7 @@ type Polyline struct {
 	Points []Vector2
 }
 
-func (this *Polyline) Polyline(points []Vector2) {
+func (this *Polyline) Constructor(points []Vector2) {
 	this.Set(points)
 }
 

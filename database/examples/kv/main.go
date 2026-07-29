@@ -13,7 +13,9 @@ import (
 // 演示 Memory / LevelDB：单键与 KVBatch（MGet/MSet/MDel）。
 func main() {
 	fmt.Println("=== MemoryKV ===")
-	var mem database.KVBatch = database.CreateMemoryKV()
+	memKV := &database.MemoryKV{}
+	memKV.Constructor()
+	var mem database.KVBatch = memKV
 	defer mem.Close()
 
 	if err := mem.Set("hello", "world", 0); err != nil {

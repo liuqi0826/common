@@ -107,7 +107,7 @@ const (
 	PanningHRTF
 )
 
-// 未指定选项时 CreateAudioContext 使用的默认参数。
+// 未指定选项时 AudioContext.Constructor 使用的默认参数。
 const (
 	DefaultSampleRate   = 44100.0
 	DefaultChannels     = 2

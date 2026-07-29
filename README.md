@@ -13,7 +13,7 @@ Go 跨平台基础库集合，面向游戏 / 实时应用与通用后端场景�
 | 数学与事件 | `geom`（几何与变换）、`events`（统一事件分发与常量） |
 | 基础设施 | `network`（二进制会话）、`database`（SQL + KV）、`utils`、`platform/dl` |
 
-领域对象普遍嵌入 `events.EventDispatcher`（如 `window.Window`、`network.Connector`），用 `AddEventListener` 收业务事件；构造统一使用 `Create*`（如 `CreateWindow`、`CreateEventDispatcher`、`CreateAudioContext`），不使用 `Constructor` / 惯用 `New*`。方法接收者命名为 `this`。
+领域对象普遍嵌入 `events.EventDispatcher`（如 `window.Window`、`network.Connector`），用 `AddEventListener` 收业务事件；构造统一使用接收者上的 `Constructor`（调用方先分配：`var x T` / `x := &T{}`，再 `x.Constructor(...)`），不用包级 `Create*` / 惯用 `New*`。方法接收者命名为 `this`。WebGPU / Win32 等与规范同名的 `Create*` API 除外。
 
 ## 包一览
 
@@ -77,8 +77,11 @@ import (
     "github.com/liuqi0826/common/system/window"
 )
 
-w, err := window.CreateWindow(window.Config{Title: "demo", Width: 800, Height: 600})
-if err != nil { panic(err) }
+w := &window.Window{}
+if err := w.Constructor(window.Config{Title: "demo", Width: 800, Height: 600}); err != nil {
+    panic(err)
+}
+window.DefaultManager().Attach(w)
 defer w.Close()
 
 w.AddEventListener(events.KEY_DOWN, func(e *events.Event) {
@@ -94,8 +97,20 @@ for !w.ShouldClose() {
 
 ### events
 
-`CreateEventDispatcher(host)`、`CreateEvent(type, data)`：同步分发，按 type + target 管理监听。  
-常量见 [`events/const.go`](events/const.go)（Pointer / Mouse / Touch / Key / IME / Focus / Window / Gamepad / Network 等）。  
+`EventDispatcher.Constructor(host)`：同步分发，按 type + target 管理监听。  
+常量见 [`events/const.go`](events/const.go)，按域分区：
+
+| 域 | 代表常量 |
+|----|----------|
+| 生命周期 | `READY` / `OPEN` / `CLOSE` / `ERROR` / `STATE_CHANGE` |
+| 输入 | `KEY_*` / `MOUSE_*` / `POINTER_*` / `TOUCH_*` / `IME_*` / `GESTURE_*` |
+| 窗口 / 桌面 | `WINDOW_*` / `FRAMEBUFFER_RESIZE` / `DISPLAY_*` / `COPY` / `DROP` |
+| 网络 | `CONNECT` / `MESSAGE` / `HEARTBEAT` / `RECONNECT*` / `UPLOAD_*` / `DOWNLOAD_*` |
+| 音频 | `ENDED` / `AUDIO_PROCESS` / `UNDERRUN` / `VOLUME_CHANGE` / `DEVICE_CHANGE` |
+| GPU | `DEVICE_LOST` / `UNCAPTURED_ERROR` / `WORK_DONE` / `VALIDATION_ERROR` |
+| 数据库 | `QUERY_*` / `TRANSACTION_*` / `MIGRATE_*` / `CACHE_*` |
+| 编解码 | `DECODE_*` / `ENCODE_*` |
+
 数据载荷见 [`events/event_data.go`](events/event_data.go)。
 
 ### format（媒体编解码）
@@ -145,7 +160,7 @@ go run ./format/image/examples/convert ./input.webp ./output.png
 
 **`system/window`**（Win32 / X11 / Cocoa / Canvas）
 
-- 工厂：`CreateWindow` / `CreateDetached`（登记到 `Manager`）
+- 构造：`Window.Constructor(cfg)` / `ConstructorDetached()`，再 `Manager.Attach`（或 `Register`）
 - 多窗：`Manager` / `Focused` / `PollAll` / `Broadcast` / `DispatchToFocused`
 - 窗控（对齐 GLFW）：`ShouldClose`、`SetTitle`、`SetSize`、`Position`、`Show`/`Hide`、`Iconify`/`Maximize`/`Restore`、`Focus`、`RequestAttention`、`FramebufferSize`
 - 输入：窗口本体派发 `KEY_*` / `MOUSE_*` / `POINTER_*` / `TOUCH_*` / `IME_*` / `GAMEPAD_*`；`Inject*` 仿真；`PollGamepads`（Windows XInput）
@@ -155,7 +170,7 @@ go run ./format/image/examples/convert ./input.webp ./output.png
 
 - `system/monitor`：`GetMonitors` / `GetPrimaryMonitor`
 - `system/clipboard`：`GetString` / `SetString`
-- `system/cursor`：`CreateStandard(shape)`；窗口侧 `SetCursor` / `SetCursorMode`
+- `system/cursor`：`Cursor.Constructor(shape)`；窗口侧 `SetCursor` / `SetCursorMode`
 
 ```bash
 go run ./system/window/examples/watch
@@ -196,12 +211,12 @@ go run ./apu/examples/play_wav   # WAV / MP3 / FLAC / OGG / AIFF
 ### database
 
 - SQL：`OpenMySQL` / `OpenSQLite` / `OpenPostgres`，`InTx`、健康检查、可选重连；`Migrate` / Scan  
-- KV：`CreateMemoryKV`、`OpenRedis` / `OpenLevelDB`，`KVBatch`  
+- KV：`MemoryKV.Constructor()`、`OpenRedis` / `OpenLevelDB`，`KVBatch`  
 - 示例：`sqlite` / `migrate` / `kv` / `remote`（remote 需环境变量）
 
 ### geom
 
-Vector / Matrix / Quaternion、曲线、各类 Shape 与相交测试；amd64 可选 SIMD。
+Vector / Matrix / Quaternion、曲线、各类 Shape 与相交测试；amd64 可选 SIMD。矩阵/平面用 `Constructor*` 初始化。
 
 ### platform/dl
 
@@ -209,12 +224,12 @@ Vector / Matrix / Quaternion、曲线、各类 Shape 与相交测试；amd64 可
 
 ### utils
 
-`CreateLogger` / `CreateTokenManager`、字符串与字节工具、`Retry`、`Map` / `Pool` / `ErrGroup` / `OnceValue` 等。
+`slog.New`（文本/JSON Handler）、`TokenManager.Constructor` / `TokenID`、字符串与字节工具、`Retry`、`Map` / `Pool` / `ErrGroup` / `OnceValue` 等。
 
 ## 约定
 
-1. **构造**：`Create*` / `Open*` / `Dial*` / `Listen*`，不用 `New*` / `Constructor`。  
-2. **事件**：可分发对象嵌入 `*events.EventDispatcher`，`host` 作为默认 `Event.Target`。  
+1. **构造**：领域类型用 `(this *T) Constructor(...)`（调用方分配）；连接类保留 `Open*` / `Dial*` / `Listen*`；不用包级 `Create*` / `New*`（WebGPU / OS API 同名方法除外）。  
+2. **事件**：可分发对象嵌入 `events.EventDispatcher`，`host` 作为默认 `Event.Target`。  
 3. **接收者**：公开方法命名接收者为 `this`。  
 4. **CGO**：默认 `CGO_ENABLED=0`；依赖以标准库 + 必要纯 Go 第三方为主（见 `go.mod`）。
 

@@ -33,6 +33,10 @@ type (
 	BindGroup                = hal.BindGroup
 	BindGroupLayoutEntry     = hal.BindGroupLayoutEntry
 	BindGroupEntry           = hal.BindGroupEntry
+	Sampler                  = hal.Sampler
+	SamplerDescriptor        = hal.SamplerDescriptor
+	BlendState               = hal.BlendState
+	BlendComponent           = hal.BlendComponent
 	ComputePipeline          = hal.ComputePipeline
 	ComputePassEncoder       = hal.ComputePassEncoder
 	QuerySet                 = hal.QuerySet

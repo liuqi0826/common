@@ -6,7 +6,8 @@ import (
 )
 
 func TestWAVRoundTrip(t *testing.T) {
-	src := CreatePCM(2, 128, 48000)
+	src := &PCM{}
+	src.Constructor(2, 128, 48000)
 	for c := 0; c < 2; c++ {
 		for i := range src.Channels[c] {
 			src.Channels[c][i] = float32(math.Sin(float64(i) * 0.1))
@@ -29,7 +30,8 @@ func TestWAVRoundTrip(t *testing.T) {
 }
 
 func TestAIFFRoundTrip(t *testing.T) {
-	src := CreatePCM(1, 64, 22050)
+	src := &PCM{}
+	src.Constructor(1, 64, 22050)
 	for i := range src.Channels[0] {
 		src.Channels[0][i] = 0.5
 	}
@@ -47,7 +49,9 @@ func TestAIFFRoundTrip(t *testing.T) {
 }
 
 func TestSniffFormats(t *testing.T) {
-	wav, _ := Encode(CreatePCM(1, 1, 8000), FormatWAV, DefaultEncodeOptions())
+	src := &PCM{}
+	src.Constructor(1, 1, 8000)
+	wav, _ := Encode(src, FormatWAV, DefaultEncodeOptions())
 	if Sniff(wav) != FormatWAV {
 		t.Fatal()
 	}
@@ -63,14 +67,18 @@ func TestSniffFormats(t *testing.T) {
 }
 
 func TestMP3EncodeUnsupported(t *testing.T) {
-	_, err := Encode(CreatePCM(1, 10, 44100), FormatMP3, DefaultEncodeOptions())
+	src := &PCM{}
+	src.Constructor(1, 10, 44100)
+	_, err := Encode(src, FormatMP3, DefaultEncodeOptions())
 	if err != ErrEncodeUnsupported {
 		t.Fatal(err)
 	}
 }
 
 func TestFLACEncodeUnsupported(t *testing.T) {
-	_, err := Encode(CreatePCM(1, 10, 44100), FormatFLAC, DefaultEncodeOptions())
+	src := &PCM{}
+	src.Constructor(1, 10, 44100)
+	_, err := Encode(src, FormatFLAC, DefaultEncodeOptions())
 	if err != ErrEncodeUnsupported {
 		t.Fatal(err)
 	}

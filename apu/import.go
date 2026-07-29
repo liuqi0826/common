@@ -18,7 +18,8 @@ func BufferFromPCM(pcm *audio.PCM) *AudioBuffer {
 	}
 	ch := pcm.ChannelCount()
 	frames := pcm.Frames()
-	buf := CreateAudioBuffer(ch, frames, float64(pcm.SampleRate))
+	buf := &AudioBuffer{}
+	buf.Constructor(ch, frames, float64(pcm.SampleRate))
 	for c := 0; c < ch; c++ {
 		dst := buf.GetChannelData(c)
 		src := pcm.Channel(c)

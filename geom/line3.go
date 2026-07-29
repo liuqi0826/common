@@ -11,7 +11,7 @@ type Line3 struct {
 // LineSegment 线段别名。
 type LineSegment = Line3
 
-func (this *Line3) Line3(start, end *Vector4) {
+func (this *Line3) Constructor(start, end *Vector4) {
 	this.Start = start.Clone()
 	this.End = end.Clone()
 }

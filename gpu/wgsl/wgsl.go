@@ -22,11 +22,11 @@ type AST struct {
 	Functions []Function
 }
 
-// GlobalVar 是模块作用域变量（uniform / storage）。
+// GlobalVar 是模块作用域变量（uniform / storage / texture / sampler）。
 type GlobalVar struct {
 	Attrs        []Attribute
 	Name         string
-	AddressSpace string // 例如 "uniform"、"storage"
+	AddressSpace string // 例如 "uniform"、"storage"；纹理/采样器可为空
 	Access       string // 例如 storage 的 "read_write"
 	Type         *TypeExpr
 }

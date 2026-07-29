@@ -181,13 +181,22 @@ func writeUploadBuffer(q *Queue, buffer hal.Buffer, offset uint64, data []byte) 
 	if buf.usage&usageStorage != 0 || buf.usage&usageMapRead != 0 {
 		return fmt.Errorf("d3d12: WriteBuffer only supports UPLOAD heaps")
 	}
-	var ptr unsafe.Pointer
-	if err := resourceMap(buf.resource, 0, nil, &ptr); err != nil {
-		return err
+	// 出参加在堆上，避免栈帧移动导致 Map 写丢指针（见 resourceMap 注释）。
+	mapped := new(unsafe.Pointer)
+	writeRange := &d3d12Range{Begin: 0, End: 0} // 仅写入、不读回
+	if err := resourceMap(buf.resource, 0, writeRange, mapped); err != nil {
+		return fmtErr("Map(upload)", err)
+	}
+	ptr := *mapped
+	if ptr == nil {
+		resourceUnmap(buf.resource, 0, nil)
+		return fmt.Errorf("d3d12: Map returned nil pointer")
 	}
 	dst := unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ptr)+uintptr(offset))), len(data))
 	copy(dst, data)
-	resourceUnmap(buf.resource, 0, nil)
+	written := &d3d12Range{Begin: uintptr(offset), End: uintptr(offset) + uintptr(len(data))}
+	resourceUnmap(buf.resource, 0, written)
+	runtime.KeepAlive(mapped)
 	runtime.KeepAlive(data)
 	return nil
 }
@@ -208,15 +217,21 @@ func (this *Buffer) Map(offset, size uint64) ([]byte, error) {
 	if offset+size > this.size {
 		return nil, fmt.Errorf("d3d12: Map out of range")
 	}
-	var ptr unsafe.Pointer
-	readRange := d3d12Range{Begin: uintptr(offset), End: uintptr(offset + size)}
-	if err := resourceMap(this.resource, 0, &readRange, &ptr); err != nil {
-		return nil, err
+	mapped := new(unsafe.Pointer)
+	readRange := &d3d12Range{Begin: uintptr(offset), End: uintptr(offset + size)}
+	if err := resourceMap(this.resource, 0, readRange, mapped); err != nil {
+		return nil, fmtErr("Map(readback)", err)
+	}
+	ptr := *mapped
+	if ptr == nil {
+		resourceUnmap(this.resource, 0, nil)
+		return nil, fmt.Errorf("d3d12: Map returned nil pointer")
 	}
 	this.mapped = true
 	out := make([]byte, size)
 	src := unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ptr)+uintptr(offset))), size)
 	copy(out, src)
+	runtime.KeepAlive(mapped)
 	return out, nil
 }
 

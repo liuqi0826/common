@@ -6,7 +6,8 @@ import (
 )
 
 func TestEventDispatcherDispatch(t *testing.T) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	called := false
 	d.AddEventListener(MESSAGE, func(e *Event) {
@@ -29,7 +30,8 @@ func TestEventDispatcherDispatch(t *testing.T) {
 }
 
 func TestEventDispatcherRemoveListener(t *testing.T) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	called := false
 	fn := func(*Event) { called = true }
@@ -53,7 +55,8 @@ func TestEventDispatcherRemoveListener(t *testing.T) {
 }
 
 func TestEventDispatcherEmptyBucketAfterPartialRemove(t *testing.T) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	a, b := new(int), new(int)
 	fa := func(*Event) {}
@@ -78,7 +81,8 @@ func TestEventDispatcherEmptyBucketAfterPartialRemove(t *testing.T) {
 }
 
 func TestEventDispatcherDuplicateListener(t *testing.T) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	n := 0
 	fn := func(*Event) { n++ }
@@ -91,7 +95,8 @@ func TestEventDispatcherDuplicateListener(t *testing.T) {
 }
 
 func TestEventDispatcherTargetScopedListeners(t *testing.T) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	a, b := new(int), new(int)
 	na, nb := 0, 0
@@ -114,7 +119,8 @@ func TestEventDispatcherTargetScopedListeners(t *testing.T) {
 }
 
 func TestEventDispatcherConcurrent(t *testing.T) {
-	d := CreateEventDispatcher(nil)
+	d := &EventDispatcher{}
+	d.Constructor(nil)
 
 	var hits sync.Map
 	const n = 32

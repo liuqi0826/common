@@ -11,14 +11,16 @@ import (
 )
 
 func main() {
-	win, err := window.CreateWindow(window.Config{
+	win := &window.Window{}
+	if err := win.Constructor(window.Config{
 		Title:  "gpu clear",
 		Width:  800,
 		Height: 600,
-	})
-	if err != nil {
+	}); err != nil {
+	
 		log.Fatal(err)
 	}
+	window.DefaultManager().Attach(win)
 	defer win.Close()
 
 	inst, err := webgpu.CreateInstance(nil)

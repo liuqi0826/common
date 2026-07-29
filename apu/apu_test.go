@@ -3,16 +3,18 @@ package apu
 import "testing"
 
 func TestOscillatorBuffer(t *testing.T) {
-	ctx, err := CreateAudioContext(ContextOptions{BufferFrames: 256, SampleRate: 44100, Channels: 2})
-	if err != nil {
+	ctx := &AudioContext{}
+	if err := ctx.Constructor(ContextOptions{BufferFrames: 256, SampleRate: 44100, Channels: 2}); err != nil {
 		t.Fatal(err)
 	}
 	defer ctx.Close()
 
-	osc := ctx.CreateOscillator()
+	osc := &OscillatorNode{}
+	osc.Constructor(ctx)
 	osc.Type = OscillatorSine
 	osc.Frequency.SetValue(880)
-	gain := ctx.CreateGain()
+	gain := &GainNode{}
+	gain.Constructor(ctx)
 	gain.Gain.SetValue(0.1)
 	osc.Connect(gain)
 	gain.Connect(ctx.Destination())
@@ -33,7 +35,8 @@ func TestOscillatorBuffer(t *testing.T) {
 }
 
 func TestAudioBufferCopy(t *testing.T) {
-	decoded := CreateAudioBuffer(1, 4, 8000)
+	decoded := &AudioBuffer{}
+	decoded.Constructor(1, 4, 8000)
 	decoded.CopyToChannel([]float32{0.1, 0.2, 0.3, 0.4}, 0, 0)
 	got := decoded.GetChannelData(0)
 	if got[1] != 0.2 {

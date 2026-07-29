@@ -10,11 +10,14 @@
 //   - FreeBSD/NetBSD/OpenBSD: OSS
 //   - iOS: 音频图可运行；设备输出需外部链接或宿主侧 sink（见 internal）
 //
-// 典型用法与 Web Audio API 类似：
+// 典型用法：
 //
-//	ctx, _ := apu.CreateAudioContext()
-//	osc := ctx.CreateOscillator()
-//	gain := ctx.CreateGain()
+//	ctx := &apu.AudioContext{}
+//	_ = ctx.Constructor()
+//	osc := &apu.OscillatorNode{}
+//	osc.Constructor(ctx)
+//	gain := &apu.GainNode{}
+//	gain.Constructor(ctx)
 //	osc.Connect(gain)
 //	gain.Connect(ctx.Destination())
 //	ctx.Resume()

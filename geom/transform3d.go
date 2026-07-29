@@ -30,15 +30,15 @@ func (this *Transform3D) Constructor() {
 	this.ScaleZ = 1.0
 
 	this.local = &Matrix4x4{}
-	this.local.Matrix4x4(nil)
+	this.local.Constructor(nil)
 	this.global = &Matrix4x4{}
-	this.global.Matrix4x4(nil)
+	this.global.Constructor(nil)
 	this.position = &Vector4{}
-	this.position.Vector4()
+	this.position.Constructor()
 	this.rotation = &Vector4{}
-	this.rotation.Vector4()
+	this.rotation.Constructor()
 	this.scale = &Vector4{}
-	this.scale.Vector4()
+	this.scale.Constructor()
 	this.components = [3]*Vector4{}
 	this.components[0] = this.position
 	this.components[1] = this.rotation
@@ -206,7 +206,8 @@ func (this *Transform3D) LookAt(target *Vector4, up *Vector4) *Transform3D {
 		upCopy := VECTOR4_Y_AXIS
 		up = &upCopy
 	}
-	m := CreateLookAt(eye, target, up)
+	var m Matrix4x4
+	m.ConstructorLookAt(eye, target, up)
 	comps := m.Decompose(QUATERNION)
 	this.X = comps[0].X
 	this.Y = comps[0].Y

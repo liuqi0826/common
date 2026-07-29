@@ -79,7 +79,8 @@ func cloneRGBA(src *image.RGBA) *RGBA {
 		return nil
 	}
 	b := src.Bounds()
-	dst := CreateRGBA(b.Dx(), b.Dy())
+	dst := &RGBA{}
+	dst.Constructor(b.Dx(), b.Dy())
 	copy(dst.Pixels, src.Pix)
 	return dst
 }

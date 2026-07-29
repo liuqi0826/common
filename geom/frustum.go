@@ -5,11 +5,11 @@ type Frustum struct {
 	Planes [6]Plane
 }
 
-func (this *Frustum) Frustum() {
+func (this *Frustum) Constructor() {
 	for i := range this.Planes {
 		n := VECTOR4_Z_AXIS
 		p := VECTOR4_ZERO
-		this.Planes[i].Plane(&p, &n)
+		this.Planes[i].Constructor(&p, &n)
 	}
 }
 
@@ -63,8 +63,9 @@ func (this *Frustum) SetFromProjectionMatrix(m *Matrix4x4) *Frustum {
 
 	// 面：近(0,1,2,3)、远(4,5,6,7)、左(0,3,7,4)、右(1,5,6,2)、下(0,4,5,1)、上(3,2,6,7)
 	setFace := func(idx int, a, b, c int) {
-		plane := CreatePlaneFromPoints(&corners[a], &corners[b], &corners[c])
-		this.Planes[idx] = *plane
+		var plane Plane
+		plane.ConstructorFromPoints(&corners[a], &corners[b], &corners[c])
+		this.Planes[idx] = plane
 		// 确保法线朝内：朝向视锥中心
 		center := Vector4{}
 		for i := range corners {

@@ -7,9 +7,14 @@ import (
 )
 
 func TestManagerRegisterFocusBroadcast(t *testing.T) {
-	m := CreateManager()
-	a := m.CreateDetached()
-	b := m.CreateDetached()
+	m := &Manager{}
+	m.Constructor()
+	a := &Window{}
+	a.ConstructorDetached()
+	m.Attach(a)
+	b := &Window{}
+	b.ConstructorDetached()
+	m.Attach(b)
 	defer a.Close()
 	defer b.Close()
 
@@ -61,9 +66,11 @@ func TestManagerRegisterFocusBroadcast(t *testing.T) {
 	}
 }
 
-func TestDefaultCreateDetachedClose(t *testing.T) {
+func TestDefaultDetachedClose(t *testing.T) {
 	before := DefaultManager().Len()
-	w := CreateDetached()
+	w := &Window{}
+	w.ConstructorDetached()
+	DefaultManager().Attach(w)
 	if DefaultManager().Len() != before+1 {
 		t.Fatal("register")
 	}

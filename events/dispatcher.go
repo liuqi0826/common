@@ -12,26 +12,22 @@ type IEventDispatcher interface {
 	HasEventListener(eventType string) bool
 }
 
-type EventDispatcher struct {
-	mu   sync.Mutex
-	host any
-	subs map[string][]listener
-}
-
 type listener struct {
 	fn     func(*Event)
 	target any
 	fnPtr  uintptr
 }
 
-// CreateEventDispatcher 创建事件分发器；host 用作默认 Event.Target（可为 nil）。
-func CreateEventDispatcher(host any) *EventDispatcher {
-	return &EventDispatcher{
-		host: host,
-		subs: make(map[string][]listener),
-	}
+type EventDispatcher struct {
+	mu   sync.Mutex
+	host any // 默认 Event.Target；可为 nil
+	subs map[string][]listener
 }
 
+func (this *EventDispatcher) Constructor(host any) {
+	this.host = host
+	this.subs = make(map[string][]listener)
+}
 func (this *EventDispatcher) DispatchEvent(event *Event) {
 	if this == nil || event == nil {
 		return

@@ -6,7 +6,8 @@ import (
 )
 
 func TestPNGRoundTrip(t *testing.T) {
-	src := CreateRGBA(16, 16)
+	src := &RGBA{}
+	src.Constructor(16, 16)
 	for y := 0; y < 16; y++ {
 		for x := 0; x < 16; x++ {
 			src.SetPixel(x, y, uint8(x*16), uint8(y*16), 128, 255)
@@ -33,7 +34,8 @@ func TestPNGRoundTrip(t *testing.T) {
 }
 
 func TestJPEGRoundTrip(t *testing.T) {
-	src := CreateRGBA(32, 32)
+	src := &RGBA{}
+	src.Constructor(32, 32)
 	src.Fill(color.RGBA{R: 200, G: 100, B: 50, A: 255})
 	data, err := Encode(src, FormatJPEG, EncodeOptions{JPEGQuality: 95})
 	if err != nil {
@@ -49,7 +51,8 @@ func TestJPEGRoundTrip(t *testing.T) {
 }
 
 func TestBMPRoundTrip(t *testing.T) {
-	src := CreateRGBA(8, 8)
+	src := &RGBA{}
+	src.Constructor(8, 8)
 	for i := 0; i < 8; i++ {
 		src.SetPixel(i, i, 255, 0, 0, 255)
 	}
@@ -67,7 +70,8 @@ func TestBMPRoundTrip(t *testing.T) {
 }
 
 func TestGIFRoundTrip(t *testing.T) {
-	src := CreateRGBA(4, 4)
+	src := &RGBA{}
+	src.Constructor(4, 4)
 	src.SetPixel(1, 1, 255, 255, 255, 255)
 	data, err := Encode(src, FormatGIF, DefaultEncodeOptions())
 	if err != nil {
@@ -83,7 +87,9 @@ func TestGIFRoundTrip(t *testing.T) {
 }
 
 func TestSniffFormats(t *testing.T) {
-	pngData, _ := Encode(CreateRGBA(1, 1), FormatPNG, DefaultEncodeOptions())
+	img := &RGBA{}
+	img.Constructor(1, 1)
+	pngData, _ := Encode(img, FormatPNG, DefaultEncodeOptions())
 	if Sniff(pngData) != FormatPNG {
 		t.Fatal()
 	}
@@ -102,7 +108,9 @@ func TestSniffFormats(t *testing.T) {
 }
 
 func TestWebPEncodeUnsupported(t *testing.T) {
-	_, err := Encode(CreateRGBA(2, 2), FormatWebP, DefaultEncodeOptions())
+	img := &RGBA{}
+	img.Constructor(2, 2)
+	_, err := Encode(img, FormatWebP, DefaultEncodeOptions())
 	if err != ErrEncodeUnsupported {
 		t.Fatal(err)
 	}
@@ -116,7 +124,8 @@ func TestEmptyInput(t *testing.T) {
 }
 
 func TestFromStdImage(t *testing.T) {
-	src := CreateRGBA(2, 2)
+	src := &RGBA{}
+	src.Constructor(2, 2)
 	src.SetPixel(0, 0, 1, 2, 3, 4)
 	std := src.ToStdImage()
 	back := FromStdImage(std)

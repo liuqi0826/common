@@ -9,14 +9,19 @@ import (
 
 // 演示 Manager 登记、焦点与跨窗口派发（无需真实 OS 窗口）。
 func main() {
-	m := window.CreateManager()
+	m := &window.Manager{}
+	m.Constructor()
 	m.AddEventListener(events.WINDOW_FOCUS, func(e *events.Event) {
 		w := e.Target.(*window.Window)
 		fmt.Printf("manager windowFocus id=%d title=%q\n", w.ID(), w.Title())
 	}, nil)
 
-	a := m.CreateDetached()
-	b := m.CreateDetached()
+	a := &window.Window{}
+	a.ConstructorDetached()
+	m.Attach(a)
+	b := &window.Window{}
+	b.ConstructorDetached()
+	m.Attach(b)
 	defer a.Close()
 	defer b.Close()
 

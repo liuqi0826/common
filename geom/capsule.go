@@ -7,8 +7,8 @@ type Capsule struct {
 	Height float64
 }
 
-func (this *Capsule) Capsule(radius, height float64) {
-	this.Center.Vector4()
+func (this *Capsule) Constructor(radius, height float64) {
+	this.Center.Constructor()
 	this.Radius = radius
 	this.Height = height
 }
@@ -118,7 +118,7 @@ func (this *Capsule) GetBoundingBox() Box {
 		W: 1,
 	}
 	var box Box
-	box.Box(&min, &max)
+	box.Constructor(&min, &max)
 	return box
 }
 

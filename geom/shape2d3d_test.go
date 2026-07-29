@@ -7,7 +7,7 @@ import (
 
 func TestCylinder(t *testing.T) {
 	var c Cylinder
-	c.Cylinder(2, 4)
+	c.Constructor(2, 4)
 	assertTrue(t, c.ContainsPoint(&VECTOR4_ZERO), "center")
 	assertTrue(t, c.ContainsPoint(&Vector4{X: 1, Y: 1, Z: 0, W: 1}), "inside")
 	assertTrue(t, !c.ContainsPoint(&Vector4{X: 3, Y: 0, Z: 0, W: 1}), "outside radial")
@@ -18,13 +18,13 @@ func TestCylinder(t *testing.T) {
 	assertTrue(t, bbox.ContainsPoint(&VECTOR4_ZERO), "bbox")
 
 	var s Sphere
-	s.Sphere(&Vector4{X: 2.5, Y: 0, Z: 0, W: 1}, 1)
+	s.Constructor(&Vector4{X: 2.5, Y: 0, Z: 0, W: 1}, 1)
 	assertTrue(t, c.IntersectsSphere(&s), "sphere")
 }
 
 func TestCone(t *testing.T) {
 	var c Cone
-	c.Cone(2, 4)
+	c.Constructor(2, 4)
 	// 底面中心 y=-2，顶点 y=2
 	baseCenter := c.GetBaseCenter()
 	assertNear(t, baseCenter.Y, -2, 1e-12, "base y")
@@ -43,13 +43,13 @@ func TestCone(t *testing.T) {
 func TestCircleDisk(t *testing.T) {
 	center := Vector2{X: 0, Y: 0}
 	var circle Circle
-	circle.Circle(&center, 5)
+	circle.Constructor(&center, 5)
 	on := Vector2{X: 5, Y: 0}
 	assertTrue(t, circle.ContainsPoint(&on), "on circumference")
 	assertTrue(t, !circle.ContainsPoint(&VECTOR2_ZERO), "center not on circle")
 
 	var disk Disk
-	disk.Disk(&center, 5)
+	disk.Constructor(&center, 5)
 	assertTrue(t, disk.ContainsPoint(&VECTOR2_ZERO), "disk center")
 	assertTrue(t, disk.ContainsPoint(&on), "disk edge")
 	assertTrue(t, !disk.ContainsPoint(&Vector2{X: 6, Y: 0}), "outside disk")
@@ -70,7 +70,7 @@ func TestPolygon(t *testing.T) {
 		{X: 0, Y: 3},
 	}
 	var poly Polygon
-	poly.Polygon(pts)
+	poly.Constructor(pts)
 
 	assertNear(t, poly.GetArea(), 12, 1e-12, "area")
 	assertNear(t, poly.GetPerimeter(), 14, 1e-12, "perimeter")
@@ -86,7 +86,7 @@ func TestPolygon(t *testing.T) {
 	assertNear(t, c.Y, 1.5, 1e-9, "centroid y")
 
 	var disk Disk
-	disk.Disk(&inside, 0.5)
+	disk.Constructor(&inside, 0.5)
 	assertTrue(t, poly.IntersectsDisk(&disk), "disk")
 }
 
@@ -103,7 +103,7 @@ func TestPolygonConcave(t *testing.T) {
 		{X: 0, Y: 3},
 	}
 	var poly Polygon
-	poly.Polygon(pts)
+	poly.Constructor(pts)
 	assertTrue(t, !poly.IsConvex(), "concave")
 	assertTrue(t, poly.ContainsPoint(&Vector2{X: 0.5, Y: 1.5}), "pocket wall")
 	assertTrue(t, !poly.ContainsPoint(&Vector2{X: 2, Y: 1.5}), "indent empty")
@@ -116,7 +116,7 @@ func TestPolyline(t *testing.T) {
 		{X: 3, Y: 4},
 	}
 	var line Polyline
-	line.Polyline(pts)
+	line.Constructor(pts)
 	assertNear(t, line.GetLength(), 7, 1e-12, "length")
 
 	mid := line.At(0.5)

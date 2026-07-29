@@ -33,8 +33,11 @@ type AudioContext struct {
 	rendering int32
 }
 
-// CreateAudioContext 创建并打开平台音频设备（在 Resume 之前处于暂停状态）。
-func CreateAudioContext(opts ...ContextOptions) (*AudioContext, error) {
+// Constructor 打开平台音频设备（在 Resume 之前处于暂停状态）。
+func (this *AudioContext) Constructor(opts ...ContextOptions) error {
+	if this == nil {
+		return errors.New("apu: nil AudioContext")
+	}
 	o := ContextOptions{
 		SampleRate:   DefaultSampleRate,
 		Channels:     DefaultChannels,
@@ -62,7 +65,7 @@ func CreateAudioContext(opts ...ContextOptions) (*AudioContext, error) {
 		BufferFrames: o.BufferFrames,
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	// 若后端报告了实际设备采样率/声道数，则优先采用。
@@ -73,16 +76,15 @@ func CreateAudioContext(opts ...ContextOptions) (*AudioContext, error) {
 		o.Channels = ch
 	}
 
-	ctx := &AudioContext{
-		sampleRate:   o.SampleRate,
-		channels:     o.Channels,
-		bufferFrames: o.BufferFrames,
-		state:        StateSuspended,
-		driver:       drv,
-	}
-	ctx.dest = newDestinationNode(ctx, o.Channels)
-	ctx.player = newPlayer(ctx)
-	return ctx, nil
+	this.sampleRate = o.SampleRate
+	this.channels = o.Channels
+	this.bufferFrames = o.BufferFrames
+	this.state = StateSuspended
+	this.driver = drv
+	this.dest = &AudioDestinationNode{}
+	this.dest.Constructor(this, o.Channels)
+	this.player = newPlayer(this)
+	return nil
 }
 
 // SampleRate 返回上下文采样率（Hz）。
@@ -158,45 +160,6 @@ func (this *AudioContext) Close() error {
 	err := this.driver.Close()
 	this.state = StateClosed
 	return err
-}
-
-// CreateGain 创建 GainNode。
-func (this *AudioContext) CreateGain() *GainNode { return newGainNode(this) }
-
-// CreateOscillator 创建 OscillatorNode。
-func (this *AudioContext) CreateOscillator() *OscillatorNode { return newOscillatorNode(this) }
-
-// CreateBuffer 创建 AudioBuffer。
-func (this *AudioContext) CreateBuffer(numberOfChannels, length int, sampleRate float64) *AudioBuffer {
-	if sampleRate <= 0 {
-		sampleRate = this.sampleRate
-	}
-	return CreateAudioBuffer(numberOfChannels, length, sampleRate)
-}
-
-// CreateBufferSource 创建 AudioBufferSourceNode。
-func (this *AudioContext) CreateBufferSource() *AudioBufferSourceNode {
-	return newBufferSourceNode(this)
-}
-
-// CreateBiquadFilter 创建 BiquadFilterNode。
-func (this *AudioContext) CreateBiquadFilter() *BiquadFilterNode {
-	return newBiquadFilterNode(this)
-}
-
-// CreateDelay 创建 DelayNode。
-func (this *AudioContext) CreateDelay(maxDelayTime float64) *DelayNode {
-	return newDelayNode(this, maxDelayTime)
-}
-
-// CreateStereoPanner 创建 StereoPannerNode。
-func (this *AudioContext) CreateStereoPanner() *StereoPannerNode {
-	return newStereoPannerNode(this)
-}
-
-// CreateAnalyser 创建 AnalyserNode。
-func (this *AudioContext) CreateAnalyser() *AnalyserNode {
-	return newAnalyserNode(this)
 }
 
 // DecodeAudioData 将音频文件字节解码为 AudioBuffer。

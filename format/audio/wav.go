@@ -67,7 +67,8 @@ func wavPCMToPCM(data []byte, channels, sampleRate, bits int) (*PCM, error) {
 		return nil, ErrInvalid
 	}
 	frames := len(data) / (bps * channels)
-	pcm := CreatePCM(channels, frames, sampleRate)
+	pcm := &PCM{}
+	pcm.Constructor(channels, frames, sampleRate)
 	for i := 0; i < frames; i++ {
 		for c := 0; c < channels; c++ {
 			off := (i*channels + c) * bps
@@ -102,7 +103,8 @@ func wavFloatToPCM(data []byte, channels, sampleRate, bits int) (*PCM, error) {
 	}
 	bps := bits / 8
 	frames := len(data) / (bps * channels)
-	pcm := CreatePCM(channels, frames, sampleRate)
+	pcm := &PCM{}
+	pcm.Constructor(channels, frames, sampleRate)
 	for i := 0; i < frames; i++ {
 		for c := 0; c < channels; c++ {
 			off := (i*channels + c) * bps

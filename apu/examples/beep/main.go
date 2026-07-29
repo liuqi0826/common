@@ -9,21 +9,23 @@ import (
 
 // Beep 通过 Web Audio 风格音频图播放 1.5 秒的 440Hz 正弦波。
 func main() {
-	ctx, err := apu.CreateAudioContext(apu.ContextOptions{
+	ctx := &apu.AudioContext{}
+	if err := ctx.Constructor(apu.ContextOptions{
 		SampleRate:   44100,
 		Channels:     2,
 		BufferFrames: 1024,
-	})
-	if err != nil {
+	}); err != nil {
 		panic(err)
 	}
 	defer ctx.Close()
 
-	osc := ctx.CreateOscillator()
+	osc := &apu.OscillatorNode{}
+	osc.Constructor(ctx)
 	osc.Type = apu.OscillatorSine
 	osc.Frequency.SetValue(440)
 
-	gain := ctx.CreateGain()
+	gain := &apu.GainNode{}
+	gain.Constructor(ctx)
 	gain.Gain.SetValue(0.2)
 
 	osc.Connect(gain)

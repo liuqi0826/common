@@ -1,6 +1,6 @@
 // Package window 提供跨平台操作系统窗口，并可为 GPU 表面生成描述符。
 // 窗口本体嵌入 events.EventDispatcher，消息泵内直接派发输入事件。
-// 多窗口由 Manager 登记：CreateWindow / Focused / PollAll / Broadcast。
+// 多窗口由 Manager 登记：Window.Constructor + Manager.Attach / Focused / PollAll / Broadcast。
 // 显示器 / 剪贴板 / 光标资源见 system/monitor、clipboard、cursor。
 package window
 
@@ -42,7 +42,7 @@ func (RedrawEvent) event() {}
 
 // Window 表示原生操作系统窗口；同时是输入事件源（AddEventListener）。
 type Window struct {
-	*events.EventDispatcher
+	events.EventDispatcher
 
 	impl    impl
 	manager *Manager
@@ -51,18 +51,18 @@ type Window struct {
 
 	mu sync.Mutex
 
-	keys       map[int]bool
-	codes      map[string]bool
-	mouseX     int
-	mouseY     int
-	buttons    int
-	mods       Modifiers
-	focus      bool
+	keys        map[int]bool
+	codes       map[string]bool
+	mouseX      int
+	mouseY      int
+	buttons     int
+	mods        Modifiers
+	focus       bool
 	shouldClose bool
 	cursorMode  cursor.Mode
 	touches     map[int]events.TouchPoint
-	imeText    string
-	pads       map[int]*padState
+	imeText     string
+	pads        map[int]*padState
 }
 
 type padState struct {
@@ -72,16 +72,38 @@ type padState struct {
 	axes      [6]float64
 }
 
-func newWindow(i impl) *Window {
-	w := &Window{
-		impl:    i,
-		keys:    make(map[int]bool),
-		codes:   make(map[string]bool),
-		touches: make(map[int]events.TouchPoint),
-		pads:    make(map[int]*padState),
+func (this *Window) initFields(i impl) {
+	this.impl = i
+	this.keys = make(map[int]bool)
+	this.codes = make(map[string]bool)
+	this.touches = make(map[int]events.TouchPoint)
+	this.pads = make(map[int]*padState)
+	this.EventDispatcher.Constructor(this)
+}
+
+// Constructor 打开 OS 窗口并初始化输入状态（不自动登记到 Manager）。
+func (this *Window) Constructor(cfg Config) error {
+	if this == nil {
+		return errString("window: nil Window")
 	}
-	w.EventDispatcher = events.CreateEventDispatcher(w)
-	return w
+	cfg = normalizeConfig(cfg)
+	i, err := newImpl(cfg)
+	if err != nil {
+		return err
+	}
+	this.initFields(i)
+	this.title = cfg.Title
+	i.attach(this)
+	return nil
+}
+
+// ConstructorDetached 初始化无 OS 表面的窗口（Inject / 测试用）。
+func (this *Window) ConstructorDetached() {
+	if this == nil {
+		return
+	}
+	this.initFields(nil)
+	this.title = "detached"
 }
 
 // ID 返回在 Manager 中的登记编号（从 1 起）。
@@ -156,10 +178,10 @@ func (this *Window) SurfaceDescriptor() *webgpu.SurfaceDescriptor {
 }
 
 func (this *Window) emit(typ string, data any) {
-	if this == nil || this.EventDispatcher == nil {
+	if this == nil {
 		return
 	}
-	this.DispatchEvent(events.CreateEvent(typ, data))
+	this.DispatchEvent(&events.Event{Type: typ, Data: data})
 }
 
 type impl interface {

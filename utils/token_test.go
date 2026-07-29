@@ -8,7 +8,8 @@ import (
 )
 
 func TestTokenManagerCreateCheckDelete(t *testing.T) {
-	m := CreateTokenManager()
+	m := &TokenManager{}
+	m.Constructor()
 	tok, err := m.Create("user-1")
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +35,8 @@ func TestTokenManagerCreateCheckDelete(t *testing.T) {
 }
 
 func TestTokenManagerUpdate(t *testing.T) {
-	m := CreateTokenManager()
+	m := &TokenManager{}
+	m.Constructor()
 	old, err := m.Create("u")
 	if err != nil {
 		t.Fatal(err)
@@ -59,9 +61,9 @@ func TestTokenManagerUpdate(t *testing.T) {
 
 func TestPackageTokenAPI(t *testing.T) {
 	defaultTokens.Clear()
-	tok := CreateToken("pkg")
+	tok := TokenID("pkg")
 	if tok == "" {
-		t.Fatal("CreateToken empty")
+		t.Fatal("TokenID empty")
 	}
 	if !CheckToken("pkg", tok) {
 		t.Fatal("CheckToken failed")
@@ -76,7 +78,8 @@ func TestPackageTokenAPI(t *testing.T) {
 }
 
 func TestTokenManagerConcurrent(t *testing.T) {
-	m := CreateTokenManager()
+	m := &TokenManager{}
+	m.Constructor()
 	const n = 200
 	var wg sync.WaitGroup
 	wg.Add(n)

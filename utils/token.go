@@ -20,9 +20,9 @@ type TokenManager struct {
 	tokens map[string]string
 }
 
-// CreateTokenManager 创建空的 Token 管理器。
-func CreateTokenManager() *TokenManager {
-	return &TokenManager{tokens: make(map[string]string)}
+// Constructor 初始化空的 Token 管理器。
+func (this *TokenManager) Constructor() {
+	this.tokens = make(map[string]string)
 }
 
 func (this *TokenManager) ensure() {
@@ -118,12 +118,16 @@ func randomToken(nBytes int) (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// —— 包级默认管理器（兼容旧 API）——
+// —— 包级默认管理器 ——
 
-var defaultTokens = CreateTokenManager()
+var defaultTokens = func() *TokenManager {
+	m := &TokenManager{}
+	m.Constructor()
+	return m
+}()
 
-// CreateToken 使用默认管理器为 id 创建 token；失败时返回空字符串。
-func CreateToken(id string) string {
+// TokenID 使用默认管理器为 id 创建 token；失败时返回空字符串。
+func TokenID(id string) string {
 	tok, err := defaultTokens.Create(id)
 	if err != nil {
 		return ""

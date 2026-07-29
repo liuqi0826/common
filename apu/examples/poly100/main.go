@@ -12,24 +12,26 @@ const voiceCount = 100
 
 // 同时播放 100 路振荡器，压力测试混音与实时渲染。
 func main() {
-	ctx, err := apu.CreateAudioContext(apu.ContextOptions{
+	ctx := &apu.AudioContext{}
+	if err := ctx.Constructor(apu.ContextOptions{
 		SampleRate:   44100,
 		Channels:     2,
 		BufferFrames: 2048,
-	})
-	if err != nil {
+	}); err != nil {
 		panic(err)
 	}
 	defer ctx.Close()
 
 	// 总增益按 √N 衰减，避免 100 路同相叠加爆音，同时保持可听响度。
-	master := ctx.CreateGain()
+	master := &apu.GainNode{}
+	master.Constructor(ctx)
 	master.Gain.SetValue(0.7 / math.Sqrt(voiceCount))
 	master.Connect(ctx.Destination())
 
 	oscs := make([]*apu.OscillatorNode, voiceCount)
 	for i := 0; i < voiceCount; i++ {
-		osc := ctx.CreateOscillator()
+		osc := &apu.OscillatorNode{}
+		osc.Constructor(ctx)
 		osc.Type = voiceType(i)
 		// 在约两个八度内铺开频率（C3 附近起），每声部略有错开。
 		semi := float64(i % 24)
@@ -37,7 +39,8 @@ func main() {
 		freq := 130.81 * math.Pow(2, (semi+oct*0.15)/12)
 		osc.Frequency.SetValue(freq)
 
-		gain := ctx.CreateGain()
+		gain := &apu.GainNode{}
+		gain.Constructor(ctx)
 		gain.Gain.SetValue(1)
 		osc.Connect(gain)
 		gain.Connect(master)

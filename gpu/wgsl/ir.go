@@ -26,6 +26,8 @@ const (
 	IRTypeVec3F
 	IRTypeVec4F
 	IRTypeArray
+	IRTypeTexture2D
+	IRTypeSampler
 )
 
 // IRType 是 IR 中已解析的类型。
@@ -55,6 +57,10 @@ func (this IRType) String() string {
 			el = this.Elem.String()
 		}
 		return fmt.Sprintf("array<%s,%d>", el, this.Len)
+	case IRTypeTexture2D:
+		return "texture_2d<f32>"
+	case IRTypeSampler:
+		return "sampler"
 	default:
 		return "unknown"
 	}
@@ -77,7 +83,24 @@ func (this IRType) Equal(o IRType) bool {
 type IRModule struct {
 	Uniforms  []IRUniform
 	Storages  []IRStorage
+	Textures  []IRTexture
+	Samplers  []IRSampler
 	Functions []*IRFunc
+}
+
+// IRTexture 是模块作用域的采样纹理绑定。
+type IRTexture struct {
+	Name    string
+	Group   uint32
+	Binding uint32
+	Type    IRType
+}
+
+// IRSampler 是模块作用域的采样器绑定。
+type IRSampler struct {
+	Name    string
+	Group   uint32
+	Binding uint32
 }
 
 // IRUniform 是模块作用域的 uniform 变量。
@@ -208,6 +231,17 @@ type IRIndex struct {
 func (*IRIndex) irExpr()             {}
 func (this *IRIndex) TypeOf() IRType { return this.Typ }
 
+// IRTextureSample 表示 textureSample(tex, samp, coords)。
+type IRTextureSample struct {
+	Texture IRExpr
+	Sampler IRExpr
+	Coords  IRExpr
+	Typ     IRType
+}
+
+func (*IRTextureSample) irExpr()             {}
+func (this *IRTextureSample) TypeOf() IRType { return this.Typ }
+
 // LowerIR 将已校验的 AST 模块转为带类型 IR（vs/fs 或 compute 子集）。
 func (this *Module) LowerIR() (*IRModule, error) {
 	if err := this.Validate(); err != nil {
@@ -231,15 +265,23 @@ func (this *Module) LowerIR() (*IRModule, error) {
 		if err != nil {
 			return nil, fmt.Errorf("wgsl ir: global %s: %w", g.Name, err)
 		}
-		switch g.AddressSpace {
-		case "uniform":
+		switch {
+		case g.AddressSpace == "uniform":
 			u := IRUniform{Name: g.Name, Group: group, Binding: binding, Type: typ}
 			out.Uniforms = append(out.Uniforms, u)
 			env[g.Name] = typ
-		case "storage":
+		case g.AddressSpace == "storage":
 			rw := g.Access == "read_write" || g.Access == ""
 			s := IRStorage{Name: g.Name, Group: group, Binding: binding, Type: typ, ReadWrite: rw}
 			out.Storages = append(out.Storages, s)
+			env[g.Name] = typ
+		case typ.Kind == IRTypeTexture2D:
+			t := IRTexture{Name: g.Name, Group: group, Binding: binding, Type: typ}
+			out.Textures = append(out.Textures, t)
+			env[g.Name] = typ
+		case typ.Kind == IRTypeSampler:
+			s := IRSampler{Name: g.Name, Group: group, Binding: binding}
+			out.Samplers = append(out.Samplers, s)
 			env[g.Name] = typ
 		default:
 			return nil, fmt.Errorf("wgsl ir: unsupported address space %q on %s", g.AddressSpace, g.Name)
@@ -443,6 +485,9 @@ func lowerExpr(e Expr, env map[string]IRType) (IRExpr, error) {
 		}
 		return nil, fmt.Errorf("unary - only on f32 literals in this subset")
 	case *CallExpr:
+		if id, ok := x.Callee.(*IdentExpr); ok && id.Name == "textureSample" {
+			return lowerTextureSample(x, env)
+		}
 		return lowerConstruct(x, env)
 	case *IndexExpr:
 		base, err := lowerExpr(x.Base, env)
@@ -467,6 +512,39 @@ func lowerExpr(e Expr, env map[string]IRType) (IRExpr, error) {
 	default:
 		return nil, fmt.Errorf("unsupported expr %T", e)
 	}
+}
+
+func lowerTextureSample(call *CallExpr, env map[string]IRType) (IRExpr, error) {
+	if len(call.Args) != 3 {
+		return nil, fmt.Errorf("textureSample expects 3 args (texture, sampler, coords)")
+	}
+	tex, err := lowerExpr(call.Args[0], env)
+	if err != nil {
+		return nil, fmt.Errorf("textureSample texture: %w", err)
+	}
+	samp, err := lowerExpr(call.Args[1], env)
+	if err != nil {
+		return nil, fmt.Errorf("textureSample sampler: %w", err)
+	}
+	coords, err := lowerExpr(call.Args[2], env)
+	if err != nil {
+		return nil, fmt.Errorf("textureSample coords: %w", err)
+	}
+	if tex.TypeOf().Kind != IRTypeTexture2D {
+		return nil, fmt.Errorf("textureSample: first arg must be texture_2d, got %s", tex.TypeOf())
+	}
+	if samp.TypeOf().Kind != IRTypeSampler {
+		return nil, fmt.Errorf("textureSample: second arg must be sampler, got %s", samp.TypeOf())
+	}
+	if coords.TypeOf().Kind != IRTypeVec2F {
+		return nil, fmt.Errorf("textureSample: coords must be vec2f, got %s", coords.TypeOf())
+	}
+	return &IRTextureSample{
+		Texture: tex,
+		Sampler: samp,
+		Coords:  coords,
+		Typ:     IRType{Kind: IRTypeVec4F},
+	}, nil
 }
 
 func lowerConstruct(call *CallExpr, env map[string]IRType) (IRExpr, error) {
@@ -586,6 +664,11 @@ func resolveType(t *TypeExpr) (IRType, error) {
 			return IRType{}, err
 		}
 		return IRType{Kind: IRTypeArray, Elem: &elem, Len: n}, nil
+	case "texture_2d":
+		// Phase A：仅 texture_2d<f32>
+		return IRType{Kind: IRTypeTexture2D}, nil
+	case "sampler":
+		return IRType{Kind: IRTypeSampler}, nil
 	default:
 		return IRType{}, fmt.Errorf("unsupported type %q", t.Name)
 	}

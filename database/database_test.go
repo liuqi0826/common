@@ -116,7 +116,9 @@ func TestSQLCloseStopsHealth(t *testing.T) {
 }
 
 func TestMemoryKV(t *testing.T) {
-	var store KVStore = CreateMemoryKV()
+	var store KVStore
+	store = &MemoryKV{}
+	store.(*MemoryKV).Constructor()
 	defer store.Close()
 
 	if err := store.Set("a", "1", 0); err != nil {

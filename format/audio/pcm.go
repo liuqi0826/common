@@ -6,8 +6,8 @@ type PCM struct {
 	Channels   [][]float32
 }
 
-// CreatePCM 创建静音 PCM。
-func CreatePCM(channels, frames, sampleRate int) *PCM {
+// Constructor 初始化为静音 PCM。
+func (this *PCM) Constructor(channels, frames, sampleRate int) {
 	if channels < 1 {
 		channels = 1
 	}
@@ -21,7 +21,8 @@ func CreatePCM(channels, frames, sampleRate int) *PCM {
 	for i := range chs {
 		chs[i] = make([]float32, frames)
 	}
-	return &PCM{SampleRate: sampleRate, Channels: chs}
+	this.SampleRate = sampleRate
+	this.Channels = chs
 }
 
 // ChannelCount 声道数。

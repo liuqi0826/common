@@ -77,7 +77,8 @@ func TestVector4Extras(t *testing.T) {
 }
 
 func TestMatrix3x3RotationDecompose(t *testing.T) {
-	m := CreateMatrix3x3Rotation(math.Pi / 2)
+	var m Matrix3x3
+	m.ConstructorRotation(math.Pi / 2)
 	p := Vector2{X: 1, Y: 0}
 	tp := m.TransformPoint(&p)
 	assertNear(t, tp.X, 0, 1e-9, "rot x")
@@ -93,7 +94,8 @@ func TestMatrix3x3RotationDecompose(t *testing.T) {
 
 func TestMatrix4x4RotationAndDeterminant(t *testing.T) {
 	axis := VECTOR4_Z_AXIS
-	m := CreateRotationMatrix(90, &axis)
+	var m Matrix4x4
+	m.ConstructorRotation(90, &axis)
 	v := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	out := m.TransformLinearVector(&v)
 	assertNear(t, out.X, 0, 1e-9, "x")
@@ -103,17 +105,20 @@ func TestMatrix4x4RotationAndDeterminant(t *testing.T) {
 	id.Identity()
 	assertNear(t, id.Determinant(), 1, 1e-12, "id det")
 
-	s := CreateScaleMatrix(2, 3, 4)
+	var s Matrix4x4
+	s.ConstructorScale(2, 3, 4)
 	assertNear(t, s.Determinant(), 24, 1e-9, "scale det")
 
-	tr := CreateTranslationMatrix(5, 6, 7)
+	var tr Matrix4x4
+	tr.ConstructorTranslation(5, 6, 7)
 	tr.AppendRotation(45, &axis, &Vector4{X: 1, Y: 1, Z: 0, W: 1})
 	p := Vector4{X: 1, Y: 1, Z: 0, W: 1}
 	_ = tr.TransformVector(&p) // pivot rotate should keep pivot distance roughly — smoke
 }
 
 func TestMatrix4x4LinearVsFull(t *testing.T) {
-	m := CreateTranslationMatrix(10, 0, 0)
+	var m Matrix4x4
+	m.ConstructorTranslation(10, 0, 0)
 	m.AppendScale(2, 2, 2)
 	v := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	full := m.TransformVector(&v)
@@ -129,7 +134,8 @@ func TestMatrix4x4DecomposeQuaternion(t *testing.T) {
 	q.FromAxisAngle(&axis, math.Pi/4)
 	pos := Vector4{X: 1, Y: 2, Z: 3, W: 1}
 	scale := Vector4{X: 2, Y: 2, Z: 2, W: 1}
-	m := CreateTRS(&pos, &q, &scale)
+	var m Matrix4x4
+	m.ConstructorTRS(&pos, &q, &scale)
 	comps := m.Decompose(QUATERNION)
 	assertNear(t, comps[0].X, 1, 1e-6, "pos")
 	assertNear(t, comps[2].X, 2, 1e-6, "sx")
@@ -142,18 +148,22 @@ func TestMatrix4x4DecomposeQuaternion(t *testing.T) {
 }
 
 func TestMatrix4x4OrthoOffCenterAndInterp(t *testing.T) {
-	m := CreateOrthoOffCenter(-10, 10, -5, 5, 0.1, 100)
+	var m Matrix4x4
+	m.ConstructorOrthoOffCenter(-10, 10, -5, 5, 0.1, 100)
 	assertNear(t, m.Raw[0], 0.1, 1e-12, "sx")
 	assertNear(t, m.Raw[5], 0.2, 1e-12, "sy")
 
-	a := CreateTranslationMatrix(0, 0, 0)
-	b := CreateTranslationMatrix(10, 0, 0)
+	var a Matrix4x4
+	a.ConstructorTranslation(0, 0, 0)
+	var b Matrix4x4
+	b.ConstructorTranslation(10, 0, 0)
 	mid := InterpolateMatrix4x4(&a, &b, 0.5)
 	assertNear(t, mid.Raw[12], 5, 1e-12, "interp")
 }
 
 func TestMatrix4x4TransposeMultiply(t *testing.T) {
-	m := CreateScaleMatrix(2, 3, 4)
+	var m Matrix4x4
+	m.ConstructorScale(2, 3, 4)
 	mt := m.Clone()
 	mt.Transpose()
 	assertNear(t, mt.Raw[1], m.Raw[4], 1e-12, "t")

@@ -12,10 +12,12 @@ import (
 )
 
 func TestPublicAPITriangleWASM(t *testing.T) {
-	win, err := window.CreateWindow(window.Config{Title: "wasm-triangle", Width: 640, Height: 480})
-	if err != nil {
+	win := &window.Window{}
+	if err := win.Constructor(window.Config{Title: "wasm-triangle", Width: 640, Height: 480}); err != nil {
+	
 		t.Fatal(err)
 	}
+	window.DefaultManager().Attach(win)
 	defer win.Close()
 
 	inst, err := webgpu.CreateInstance(nil)

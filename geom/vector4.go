@@ -61,7 +61,7 @@ type Vector4 struct {
 	W float64
 }
 
-func (this *Vector4) Vector4() {
+func (this *Vector4) Constructor() {
 	this.X = 0.0
 	this.Y = 0.0
 	this.Z = 0.0

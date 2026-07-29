@@ -2,7 +2,6 @@ package utils
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"os"
 	"sync"
@@ -28,22 +27,6 @@ func DefaultLogger() *slog.Logger {
 	loggerMu.RLock()
 	defer loggerMu.RUnlock()
 	return logger
-}
-
-// CreateLogger 创建文本格式日志器；w 为 nil 时写到 stderr。
-func CreateLogger(w io.Writer, level slog.Level) *slog.Logger {
-	if w == nil {
-		w = os.Stderr
-	}
-	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level}))
-}
-
-// CreateJSONLogger 创建 JSON 格式日志器。
-func CreateJSONLogger(w io.Writer, level slog.Level) *slog.Logger {
-	if w == nil {
-		w = os.Stderr
-	}
-	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level}))
 }
 
 func log() *slog.Logger {

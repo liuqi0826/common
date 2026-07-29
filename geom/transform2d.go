@@ -28,13 +28,13 @@ func (this *Transform2D) Constructor() {
 	this.ScaleY = 1.0
 
 	this.local = &Matrix3x3{}
-	this.local.Matrix3x3()
+	this.local.Constructor()
 	this.global = &Matrix3x3{}
-	this.global.Matrix3x3()
+	this.global.Constructor()
 	this.position = &Vector2{}
-	this.position.Vector2()
+	this.position.Constructor()
 	this.scale = &Vector2{}
-	this.scale.Vector2()
+	this.scale.Constructor()
 	this.components = [3]interface{}{}
 	this.components[0] = this.position
 	this.components[1] = &this.rotation

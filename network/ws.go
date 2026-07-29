@@ -122,7 +122,11 @@ func DialWS(ctx context.Context, rawURL string, opts DialOptions) (*Connector, e
 		return nil, utils.Wrap(err, "dial ws")
 	}
 	sock := newWSocket(conn, opts.ReadBuffer, opts.WriteBuffer)
-	return CreateConnector(sock, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer), nil
+	c := &Connector{}
+	if err := c.Constructor(sock, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // WSListener 独立 http.Server 的 WebSocket 监听。
@@ -198,7 +202,11 @@ func (this *WSListener) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sock := newWSocket(ws, this.opts.ReadBuffer, this.opts.WriteBuffer)
-	c := CreateConnector(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer)
+	c := &Connector{}
+	if err := c.Constructor(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer); err != nil {
+		_ = ws.Close()
+		return
+	}
 	select {
 	case <-this.done:
 		_ = c.Close()

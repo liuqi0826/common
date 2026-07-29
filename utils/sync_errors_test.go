@@ -28,14 +28,16 @@ func TestMapPoolOnceErrGroup(t *testing.T) {
 	*buf = append(*buf, 1)
 	p.Put(buf)
 
-	o := CreateOnceValue(func() (int, error) { return 7, nil })
+	o := &OnceValue[int]{}
+	o.Constructor(func() (int, error) { return 7, nil })
 	v1, _ := o.Get()
 	v2, _ := o.Get()
 	if v1 != 7 || v2 != 7 {
 		t.Fatal("OnceValue")
 	}
 
-	g := CreateErrGroup(2)
+	g := &ErrGroup{}
+	g.Constructor(2)
 	g.Go(func() error {
 		time.Sleep(5 * time.Millisecond)
 		return nil

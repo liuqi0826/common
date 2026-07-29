@@ -7,9 +7,11 @@ import (
 	"github.com/liuqi0826/common/system/window"
 )
 
-// CreateDetached + Inject，演示全量输入 API（无需真实窗口）。
+// ConstructorDetached + Inject，演示全量输入 API（无需真实窗口）。
 func main() {
-	w := window.CreateDetached()
+	w := &window.Window{}
+	w.ConstructorDetached()
+	window.DefaultManager().Attach(w)
 
 	w.AddEventListener(events.KEY_DOWN, func(e *events.Event) {
 		k := e.Data.(*events.KeyboardEventData)

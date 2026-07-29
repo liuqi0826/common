@@ -7,7 +7,7 @@ type Sphere struct {
 	Radius float64
 }
 
-func (this *Sphere) Sphere(center *Vector4, radius float64) {
+func (this *Sphere) Constructor(center *Vector4, radius float64) {
 	this.Center = center.Clone()
 	this.Radius = radius
 }

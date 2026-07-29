@@ -14,7 +14,7 @@ type Quaternion struct {
 	W float64
 }
 
-func (this *Quaternion) Quaternion() {
+func (this *Quaternion) Constructor() {
 	this.X = 0.0
 	this.Y = 0.0
 	this.Z = 0.0

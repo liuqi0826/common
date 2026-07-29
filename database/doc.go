@@ -12,7 +12,9 @@
 //
 // # KV
 //
-//	var store database.KVStore = database.CreateMemoryKV()
+//	mem := &database.MemoryKV{}
+//	mem.Constructor()
+//	var store database.KVStore = mem
 //	_ = store.Set("k", "v", 0)
 //
 // 批量：KVBatch（MGet/MSet/MDel）；Redis 可用 WithRedisPipeline。

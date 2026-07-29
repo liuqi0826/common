@@ -13,19 +13,17 @@ type RGBA struct {
 	Pixels []byte
 }
 
-// CreateRGBA 创建指定尺寸的透明图像。
-func CreateRGBA(width, height int) *RGBA {
+// Constructor 初始化指定尺寸的透明图像。
+func (this *RGBA) Constructor(width, height int) {
 	if width < 1 {
 		width = 1
 	}
 	if height < 1 {
 		height = 1
 	}
-	return &RGBA{
-		Width:  width,
-		Height: height,
-		Pixels: make([]byte, width*height*4),
-	}
+	this.Width = width
+	this.Height = height
+	this.Pixels = make([]byte, width*height*4)
 }
 
 // BytesPerPixel 每像素字节数（恒为 4）。
@@ -65,9 +63,12 @@ func FromStdImage(src image.Image) *RGBA {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
-		return CreateRGBA(1, 1)
+		dst := &RGBA{}
+		dst.Constructor(1, 1)
+		return dst
 	}
-	dst := CreateRGBA(w, h)
+	dst := &RGBA{}
+	dst.Constructor(w, h)
 	std := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(std, std.Bounds(), src, b.Min, draw.Src)
 	copy(dst.Pixels, std.Pix)

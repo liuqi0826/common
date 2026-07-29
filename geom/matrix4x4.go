@@ -7,102 +7,85 @@ import (
 	"math"
 )
 
-func CreatePerspective(width float64, height float64, zNear float64, zFar float64) Matrix4x4 {
-	var mtx Matrix4x4
-	mtx.Matrix4x4(&[16]float64{2.0 * zNear / width, 0, 0, 0, 0, 2.0 * zNear / height, 0, 0, 0, 0, zFar / (zFar - zNear), zNear * zFar / (zNear - zFar), 0, 0, 1, 0})
-	return mtx
+func (this *Matrix4x4) ConstructorPerspective(width float64, height float64, zNear float64, zFar float64) {
+	this.Constructor(&[16]float64{2.0 * zNear / width, 0, 0, 0, 0, 2.0 * zNear / height, 0, 0, 0, 0, zFar / (zFar - zNear), zNear * zFar / (zNear - zFar), 0, 0, 1, 0})
 }
 
-func CreatePerspectiveFOV(fovYDegrees float64, aspect float64, zNear float64, zFar float64) Matrix4x4 {
+func (this *Matrix4x4) ConstructorPerspectiveFOV(fovYDegrees float64, aspect float64, zNear float64, zFar float64) {
 	f := 1.0 / math.Tan(DegToRad(fovYDegrees)*0.5)
-	var mtx Matrix4x4
-	mtx.Matrix4x4(&[16]float64{
+	this.Constructor(&[16]float64{
 		f / aspect, 0, 0, 0,
 		0, f, 0, 0,
 		0, 0, zFar / (zFar - zNear), zNear * zFar / (zNear - zFar),
 		0, 0, 1, 0,
 	})
-	return mtx
 }
 
-func CreateOrtho(width float64, height float64, zNear float64, zFar float64) Matrix4x4 {
-	var mtx Matrix4x4
-	mtx.Matrix4x4(&[16]float64{2.0 / width, 0, 0, 0, 0, 2.0 / height, 0, 0, 0, 0, 1 / (zFar - zNear), zNear / (zNear - zFar), 0, 0, 0, 1})
-	return mtx
+func (this *Matrix4x4) ConstructorOrtho(width float64, height float64, zNear float64, zFar float64) {
+	this.Constructor(&[16]float64{2.0 / width, 0, 0, 0, 0, 2.0 / height, 0, 0, 0, 0, 1 / (zFar - zNear), zNear / (zNear - zFar), 0, 0, 0, 1})
 }
 
-func CreateOrthoOffCenter(left, right, bottom, top, zNear, zFar float64) Matrix4x4 {
-	var mtx Matrix4x4
-	mtx.Matrix4x4(&[16]float64{
+func (this *Matrix4x4) ConstructorOrthoOffCenter(left, right, bottom, top, zNear, zFar float64) {
+	this.Constructor(&[16]float64{
 		2.0 / (right - left), 0, 0, 0,
 		0, 2.0 / (top - bottom), 0, 0,
 		0, 0, 1.0 / (zFar - zNear), 0,
 		(left + right) / (left - right), (top + bottom) / (bottom - top), zNear / (zNear - zFar), 1,
 	})
-	return mtx
 }
 
-func CreateLookAt(eye *Vector4, target *Vector4, up *Vector4) Matrix4x4 {
+func (this *Matrix4x4) ConstructorLookAt(eye *Vector4, target *Vector4, up *Vector4) {
 	zAxis := Vector4{X: eye.X - target.X, Y: eye.Y - target.Y, Z: eye.Z - target.Z, W: 1}
 	zAxis.Normalize()
 	xAxis := up.CrossProduct(&zAxis)
 	xAxis.Normalize()
 	yAxis := zAxis.CrossProduct(xAxis)
 
-	var mtx Matrix4x4
-	mtx.Matrix4x4(&[16]float64{
+	this.Constructor(&[16]float64{
 		xAxis.X, yAxis.X, zAxis.X, 0,
 		xAxis.Y, yAxis.Y, zAxis.Y, 0,
 		xAxis.Z, yAxis.Z, zAxis.Z, 0,
 		-xAxis.DotProduct(eye), -yAxis.DotProduct(eye), -zAxis.DotProduct(eye), 1,
 	})
-	return mtx
 }
 
-func CreateTranslationMatrix(x float64, y float64, z float64) Matrix4x4 {
-	var mtx Matrix4x4
-	mtx.Identity()
-	mtx.Raw[12] = x
-	mtx.Raw[13] = y
-	mtx.Raw[14] = z
-	return mtx
+func (this *Matrix4x4) ConstructorTranslation(x float64, y float64, z float64) {
+	this.Identity()
+	this.Raw[12] = x
+	this.Raw[13] = y
+	this.Raw[14] = z
 }
 
-func CreateScaleMatrix(x float64, y float64, z float64) Matrix4x4 {
-	var mtx Matrix4x4
-	mtx.Identity()
-	mtx.Raw[0] = x
-	mtx.Raw[5] = y
-	mtx.Raw[10] = z
-	return mtx
+func (this *Matrix4x4) ConstructorScale(x float64, y float64, z float64) {
+	this.Identity()
+	this.Raw[0] = x
+	this.Raw[5] = y
+	this.Raw[10] = z
 }
 
-func CreateRotationMatrix(degrees float64, axis *Vector4) Matrix4x4 {
-	var mtx Matrix4x4
-	mtx.Identity()
-	mtx.AppendRotation(degrees, axis, nil)
-	return mtx
+func (this *Matrix4x4) ConstructorRotation(degrees float64, axis *Vector4) {
+	this.Identity()
+	this.AppendRotation(degrees, axis, nil)
 }
 
-func CreateTRS(position *Vector4, rotation *Quaternion, scale *Vector4) Matrix4x4 {
-	mtx := rotation.ToMatrix4x4()
+func (this *Matrix4x4) ConstructorTRS(position *Vector4, rotation *Quaternion, scale *Vector4) {
+	*this = rotation.ToMatrix4x4()
 	if scale != nil {
-		mtx.Raw[0] *= scale.X
-		mtx.Raw[1] *= scale.X
-		mtx.Raw[2] *= scale.X
-		mtx.Raw[4] *= scale.Y
-		mtx.Raw[5] *= scale.Y
-		mtx.Raw[6] *= scale.Y
-		mtx.Raw[8] *= scale.Z
-		mtx.Raw[9] *= scale.Z
-		mtx.Raw[10] *= scale.Z
+		this.Raw[0] *= scale.X
+		this.Raw[1] *= scale.X
+		this.Raw[2] *= scale.X
+		this.Raw[4] *= scale.Y
+		this.Raw[5] *= scale.Y
+		this.Raw[6] *= scale.Y
+		this.Raw[8] *= scale.Z
+		this.Raw[9] *= scale.Z
+		this.Raw[10] *= scale.Z
 	}
 	if position != nil {
-		mtx.Raw[12] = position.X
-		mtx.Raw[13] = position.Y
-		mtx.Raw[14] = position.Z
+		this.Raw[12] = position.X
+		this.Raw[13] = position.Y
+		this.Raw[14] = position.Z
 	}
-	return mtx
 }
 
 func InterpolateMatrix4x4(m1 *Matrix4x4, m2 *Matrix4x4, percent float64) *Matrix4x4 {
@@ -111,7 +94,7 @@ func InterpolateMatrix4x4(m1 *Matrix4x4, m2 *Matrix4x4, percent float64) *Matrix
 		arr[i] = m1.Raw[i] + (m2.Raw[i]-m1.Raw[i])*percent
 	}
 	mtx := new(Matrix4x4)
-	mtx.Matrix4x4(&arr)
+	mtx.Constructor(&arr)
 	return mtx
 }
 
@@ -119,7 +102,7 @@ type Matrix4x4 struct {
 	Raw [16]float64
 }
 
-func (this *Matrix4x4) Matrix4x4(raw *[16]float64) {
+func (this *Matrix4x4) Constructor(raw *[16]float64) {
 	if raw != nil {
 		for idx, v := range raw {
 			this.Raw[idx] = v
@@ -133,7 +116,7 @@ func (this *Matrix4x4) Identity() {
 }
 func (this *Matrix4x4) Transpose() {
 	raw := [16]float64{this.Raw[0], this.Raw[4], this.Raw[8], this.Raw[12], this.Raw[1], this.Raw[5], this.Raw[9], this.Raw[13], this.Raw[2], this.Raw[6], this.Raw[10], this.Raw[14], this.Raw[3], this.Raw[7], this.Raw[11], this.Raw[15]}
-	this.Matrix4x4(&raw)
+	this.Constructor(&raw)
 }
 func (this *Matrix4x4) Invert() bool {
 	d := this.Determinant()
@@ -202,7 +185,7 @@ func (this *Matrix4x4) AppendRotation(degrees float64, axis *Vector4, pivotPoint
 }
 func (this *Matrix4x4) AppendScale(xScale float64, yScale float64, zScale float64) {
 	mtx := new(Matrix4x4)
-	mtx.Matrix4x4(nil)
+	mtx.Constructor(nil)
 	mtx.Raw[0] = xScale
 	mtx.Raw[5] = yScale
 	mtx.Raw[10] = zScale
@@ -255,7 +238,7 @@ func (this *Matrix4x4) PrependRotation(degrees float64, axis *Vector4, pivotPoin
 }
 func (this *Matrix4x4) PrependScale(xScale float64, yScale float64, zScale float64) {
 	mtx := new(Matrix4x4)
-	mtx.Matrix4x4(nil)
+	mtx.Constructor(nil)
 	mtx.Raw[0] = xScale
 	mtx.Raw[5] = yScale
 	mtx.Raw[10] = zScale
@@ -263,7 +246,7 @@ func (this *Matrix4x4) PrependScale(xScale float64, yScale float64, zScale float
 }
 func (this *Matrix4x4) PrependTranslation(x float64, y float64, z float64) {
 	mtx := new(Matrix4x4)
-	mtx.Matrix4x4(nil)
+	mtx.Constructor(nil)
 	mtx.Raw[12] = x
 	mtx.Raw[13] = y
 	mtx.Raw[14] = z
@@ -498,7 +481,7 @@ func (this *Matrix4x4) GetRawSlice() []float64 {
 func (this *Matrix4x4) Clone() Matrix4x4 {
 	m := Matrix4x4{}
 	r := &this.Raw
-	m.Matrix4x4(r)
+	m.Constructor(r)
 	return m
 }
 func (this *Matrix4x4) CopyTo(mtx *Matrix4x4) {
@@ -567,7 +550,8 @@ func (this *Matrix4x4) GetScale() Vector4 {
 }
 
 func (this *Matrix4x4) LookAt(eye *Vector4, target *Vector4, up *Vector4) {
-	m := CreateLookAt(eye, target, up)
+	var m Matrix4x4
+	m.ConstructorLookAt(eye, target, up)
 	this.CopyFrom(&m)
 }
 

@@ -3,8 +3,10 @@ package geom
 import "testing"
 
 func TestSIMDScalarPath(t *testing.T) {
-	a := CreateTranslationMatrix(1, 2, 3)
-	b := CreateScaleMatrix(2, 2, 2)
+	var a Matrix4x4
+	a.ConstructorTranslation(1, 2, 3)
+	var b Matrix4x4
+	b.ConstructorScale(2, 2, 2)
 	a.Append(&b)
 	v := Vector4{X: 1, Y: 1, Z: 1, W: 1}
 	out := a.TransformVector(&v)
@@ -24,8 +26,10 @@ func TestSIMDScalarPath(t *testing.T) {
 }
 
 func TestSIMDMatrixMulMatches(t *testing.T) {
-	m1 := CreateTranslationMatrix(1, 0, 0)
-	m2 := CreateScaleMatrix(2, 3, 4)
+	var m1 Matrix4x4
+	m1.ConstructorTranslation(1, 0, 0)
+	var m2 Matrix4x4
+	m2.ConstructorScale(2, 3, 4)
 	left := m1.Clone()
 	left.Append(&m2)
 

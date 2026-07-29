@@ -76,6 +76,8 @@ type AdapterInfo struct {
 type Queue interface {
 	Submit(bufs ...CommandBuffer)
 	WriteBuffer(buffer Buffer, offset uint64, data []byte) error
+	// WriteTexture 将 CPU 数据写入纹理（对应 GPUQueue.writeTexture）。
+	WriteTexture(tex Texture, mipLevel, originX, originY, originZ uint32, data []byte, offset uint64, bytesPerRow, rowsPerImage, width, height, depth uint32) error
 	// GetTimestampPeriod 返回每个时间戳 tick 对应的纳秒数（WebGPU GPUQueue.getTimestampPeriod）。
 	// 不支持时间戳查询时返回 0。
 	GetTimestampPeriod() float64
@@ -101,6 +103,19 @@ type Texture interface {
 
 // TextureView 为纹理视图。
 type TextureView interface{}
+
+// Sampler 为采样器。
+type Sampler interface{}
+
+// SamplerDescriptor 描述采样器状态。
+type SamplerDescriptor struct {
+	AddressModeU string
+	AddressModeV string
+	AddressModeW string
+	MagFilter    string
+	MinFilter    string
+	MipmapFilter string
+}
 
 // ShaderModule 为已编译的着色器模块。
 type ShaderModule interface{}
@@ -167,15 +182,19 @@ type BindGroup interface{}
 type BindGroupLayoutEntry struct {
 	Binding    uint32
 	Visibility uint32 // 位标志：vertex=1 fragment=2 compute=4
-	BufferType string // "uniform"、"storage" 等
+	BufferType string // "uniform"、"storage" 等；空表示非 buffer
+	Texture    bool   // 采样纹理（SRV）
+	Sampler    bool
 }
 
 // BindGroupEntry 为单个资源绑定。
 type BindGroupEntry struct {
-	Binding uint32
-	Buffer  Buffer
-	Offset  uint64
-	Size    uint64
+	Binding     uint32
+	Buffer      Buffer
+	Offset      uint64
+	Size        uint64
+	TextureView TextureView
+	Sampler     Sampler
 }
 
 // VertexAttribute 描述着色器的一个顶点输入。
@@ -200,6 +219,19 @@ type StencilFaceState struct {
 	PassOp      string
 }
 
+// BlendComponent 为单个颜色/alpha 混合分量。
+type BlendComponent struct {
+	Operation string
+	SrcFactor string
+	DstFactor string
+}
+
+// BlendState 为颜色目标混合状态。
+type BlendState struct {
+	Color BlendComponent
+	Alpha BlendComponent
+}
+
 // RenderPipelineDescriptor 为供后端使用的简化管线描述。
 type RenderPipelineDescriptor struct {
 	VertexModule      ShaderModule
@@ -220,6 +252,8 @@ type RenderPipelineDescriptor struct {
 	StencilWriteMask  uint32
 	SampleCount       uint32 // 1 或 4；0 表示 1
 	SampleMask        uint32 // 0 表示 0xffffffff
+	CullMode          string // "none"、"front"、"back"
+	Blend             *BlendState
 }
 
 // Device 为后端设备。
@@ -234,6 +268,7 @@ type Device interface {
 	CreateBindGroupLayout(entries []BindGroupLayoutEntry) (BindGroupLayout, error)
 	CreatePipelineLayout(layouts []BindGroupLayout) (PipelineLayout, error)
 	CreateBindGroup(layout BindGroupLayout, entries []BindGroupEntry) (BindGroup, error)
+	CreateSampler(desc *SamplerDescriptor) (Sampler, error)
 	CreateQuerySet(typ string, count uint32) (QuerySet, error)
 	Destroy()
 	Label() string

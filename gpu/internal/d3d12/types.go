@@ -32,11 +32,72 @@ const (
 	d3d12ResourceStateRenderTarget    = 4
 	d3d12ResourceStateDepthWrite      = 0x10
 	d3d12ResourceStateUnorderedAccess = 8
+	d3d12ResourceStateNonPixelShader  = 0x40
+	d3d12ResourceStatePixelShader     = 0x80
 	d3d12ResourceStateCopyDest        = 0x400
 	d3d12ResourceStateCopySource      = 0x800
 	d3d12ResourceStateResolveDest     = 0x1000
 	d3d12ResourceStateResolveSource   = 0x2000
 	d3d12ResourceStateCommon          = 0
+
+	d3d12ResourceStateShaderResource = d3d12ResourceStateNonPixelShader | d3d12ResourceStatePixelShader
+
+	d3d12DescriptorHeapFlagNone          = 0
+	d3d12DescriptorHeapFlagShaderVisible = 0x1
+
+	d3d12TextureCopyTypeSubresourceIndex = 0
+	d3d12TextureCopyTypePlacedFootprint  = 1
+
+	d3d12TextureDataPitchAlignment = 256
+
+	// webgpu TextureUsage 位
+	texUsageCopySrc          = 0x01
+	texUsageCopyDst          = 0x02
+	texUsageTextureBinding   = 0x04
+	texUsageStorageBinding   = 0x08
+	texUsageRenderAttachment = 0x10
+
+	d3d12FilterMinMagMipPoint         = 0
+	d3d12FilterMinMagMipLinear        = 0x15
+	d3d12FilterMinMagLinearMipPoint   = 0x14
+	d3d12TextureAddressModeWrap       = 1
+	d3d12TextureAddressModeMirror     = 2
+	d3d12TextureAddressModeClamp      = 3
+	d3d12TextureAddressModeBorder     = 4
+
+	d3d12RootParameterTypeDescriptorTable = 0
+	d3d12RootParameterTypeCBV             = 2
+
+	d3d12DescriptorRangeTypeSRV     = 0
+	d3d12DescriptorRangeTypeUAV     = 1
+	d3d12DescriptorRangeTypeCBV     = 2
+	d3d12DescriptorRangeTypeSampler = 3
+	d3d12DescriptorRangeOffsetAppend = 0xffffffff
+
+	d3d12CullModeNone  = 1
+	d3d12CullModeFront = 2
+	d3d12CullModeBack  = 3
+
+	d3d12BlendZero            = 1
+	d3d12BlendOne             = 2
+	d3d12BlendSrcColor        = 3
+	d3d12BlendInvSrcColor     = 4
+	d3d12BlendSrcAlpha        = 5
+	d3d12BlendInvSrcAlpha     = 6
+	d3d12BlendDestAlpha       = 7
+	d3d12BlendInvDestAlpha    = 8
+	d3d12BlendDestColor       = 9
+	d3d12BlendInvDestColor    = 10
+	d3d12BlendSrcAlphaSat     = 11
+	d3d12BlendBlendFactor     = 14
+	d3d12BlendInvBlendFactor  = 15
+	d3d12BlendOpAdd           = 1
+	d3d12BlendOpSubtract      = 2
+	d3d12BlendOpRevSubtract   = 3
+	d3d12BlendOpMin           = 4
+	d3d12BlendOpMax           = 5
+	d3d12LogicOpNoop          = 4
+	d3d12ColorWriteEnableAll  = 0xf
 
 	d3d12ResourceFlagNone                 = 0
 	d3d12ResourceFlagAllowUnorderedAccess = 0x8
@@ -89,6 +150,63 @@ const (
 
 	bufferCount = 2
 )
+
+type d3d12GPUDescriptorHandle struct {
+	Ptr uint64
+}
+
+type d3d12Box struct {
+	Left   uint32
+	Top    uint32
+	Front  uint32
+	Right  uint32
+	Bottom uint32
+	Back   uint32
+}
+
+// d3d12SubresourceFootprint 与 D3D12_SUBRESOURCE_FOOTPRINT 布局一致。
+type d3d12SubresourceFootprint struct {
+	Format   uint32
+	Width    uint32
+	Height   uint32
+	Depth    uint32
+	RowPitch uint32
+}
+
+// d3d12PlacedSubresourceFootprint 与 D3D12_PLACED_SUBRESOURCE_FOOTPRINT 布局一致。
+type d3d12PlacedSubresourceFootprint struct {
+	Offset    uint64
+	Footprint d3d12SubresourceFootprint
+}
+
+// d3d12TextureCopyLocation 与 MSVC x64 的 D3D12_TEXTURE_COPY_LOCATION 布局一致。
+type d3d12TextureCopyLocation struct {
+	PResource       unsafe.Pointer
+	Type            uint32
+	_               uint32
+	PlacedFootprint d3d12PlacedSubresourceFootprint
+}
+
+type d3d12SamplerDesc struct {
+	Filter         uint32
+	AddressU       uint32
+	AddressV       uint32
+	AddressW       uint32
+	MipLODBias     float32
+	MaxAnisotropy  uint32
+	ComparisonFunc uint32
+	BorderColor    [4]float32
+	MinLOD         float32
+	MaxLOD         float32
+}
+
+type d3d12DescriptorRange struct {
+	RangeType                         uint32
+	NumDescriptors                    uint32
+	BaseShaderRegister                uint32
+	RegisterSpace                     uint32
+	OffsetInDescriptorsFromTableStart uint32
+}
 
 type d3d12QueryHeapDesc struct {
 	Type     uint32

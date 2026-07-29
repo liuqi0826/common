@@ -8,7 +8,7 @@ type Circle struct {
 	Radius float64
 }
 
-func (this *Circle) Circle(center *Vector2, radius float64) {
+func (this *Circle) Constructor(center *Vector2, radius float64) {
 	this.Center = center.Clone()
 	this.Radius = radius
 }
@@ -98,7 +98,7 @@ type Disk struct {
 	Radius float64
 }
 
-func (this *Disk) Disk(center *Vector2, radius float64) {
+func (this *Disk) Constructor(center *Vector2, radius float64) {
 	this.Center = center.Clone()
 	this.Radius = radius
 }

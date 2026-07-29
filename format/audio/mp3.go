@@ -27,7 +27,8 @@ func decodeMP3(data []byte) (*PCM, error) {
 	if frames == 0 {
 		return nil, ErrInvalid
 	}
-	pcm := CreatePCM(ch, frames, dec.SampleRate())
+	pcm := &PCM{}
+	pcm.Constructor(ch, frames, dec.SampleRate())
 	for i := 0; i < frames; i++ {
 		for c := 0; c < ch; c++ {
 			off := (i*ch + c) * 2

@@ -31,19 +31,21 @@ func main() {
 		panic("empty buffer")
 	}
 
-	ctx, err := apu.CreateAudioContext(apu.ContextOptions{
+	ctx := &apu.AudioContext{}
+	if err := ctx.Constructor(apu.ContextOptions{
 		SampleRate:   float64(pcm.SampleRate),
 		Channels:     pcm.ChannelCount(),
 		BufferFrames: 1024,
-	})
-	if err != nil {
+	}); err != nil {
 		panic(err)
 	}
 	defer ctx.Close()
 
-	src := ctx.CreateBufferSource()
+	src := &apu.AudioBufferSourceNode{}
+	src.Constructor(ctx)
 	src.Buffer = buf
-	gain := ctx.CreateGain()
+	gain := &apu.GainNode{}
+	gain.Constructor(ctx)
 	gain.Gain.SetValue(0.8)
 	src.Connect(gain)
 	gain.Connect(ctx.Destination())

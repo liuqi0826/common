@@ -104,7 +104,10 @@ func DialChan(ctx context.Context, address string, opts DialOptions) (*Connector
 		return nil, ErrClosed
 	case ln.pipe <- server:
 	}
-	c := CreateConnector(client, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer)
+	c := &Connector{}
+	if err := c.Constructor(client, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer); err != nil {
+		return nil, err
+	}
 	if opts.Token != "" {
 		if err := c.Send([]byte(opts.Token)); err != nil {
 			_ = c.Close()
@@ -157,7 +160,11 @@ func (this *ChanListener) serve() {
 			if !ok {
 				return
 			}
-			c := CreateConnector(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer)
+			c := &Connector{}
+			if err := c.Constructor(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer); err != nil {
+				_ = sock.Close()
+				continue
+			}
 			select {
 			case <-this.done:
 				_ = c.Close()

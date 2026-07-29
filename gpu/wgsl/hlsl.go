@@ -35,11 +35,17 @@ func (this *IRModule) LowerHLSL() (*HLSLModule, error) {
 	if err := writeHLSLUniforms(&b, this.Uniforms); err != nil {
 		return nil, err
 	}
-	if err := writeHLSLFunc(&b, vs); err != nil {
+	if err := writeHLSLTextures(&b, this.Textures); err != nil {
+		return nil, err
+	}
+	if err := writeHLSLSamplers(&b, this.Samplers); err != nil {
+		return nil, err
+	}
+	if err := writeHLSLVertex(&b, vs, fs); err != nil {
 		return nil, err
 	}
 	b.WriteByte('\n')
-	if err := writeHLSLFunc(&b, fs); err != nil {
+	if err := writeHLSLFragment(&b, fs); err != nil {
 		return nil, err
 	}
 	return &HLSLModule{
@@ -113,11 +119,11 @@ func writeHLSLUniforms(b *strings.Builder, uniforms []IRUniform) error {
 	if len(uniforms) == 0 {
 		return nil
 	}
-	// N2：将所有 uniform 打包进 cbuffer register(b0)。绑定必须为 0（root CBV）。
+	// 将所有 uniform 打包进 cbuffer register(b0)。Phase A：仅支持 @group(0)。
 	b.WriteString("cbuffer _gpu_uniforms : register(b0) {\n")
 	for _, u := range uniforms {
-		if u.Binding != 0 || u.Group != 0 {
-			return fmt.Errorf("hlsl: N2 only supports @group(0) @binding(0), got group=%d binding=%d", u.Group, u.Binding)
+		if u.Group != 0 {
+			return fmt.Errorf("hlsl: only supports @group(0) uniforms, got group=%d", u.Group)
 		}
 		ty, err := hlslType(u.Type)
 		if err != nil {
@@ -129,10 +135,39 @@ func writeHLSLUniforms(b *strings.Builder, uniforms []IRUniform) error {
 	return nil
 }
 
+func writeHLSLTextures(b *strings.Builder, textures []IRTexture) error {
+	for i, t := range textures {
+		if t.Group != 0 {
+			return fmt.Errorf("hlsl: only supports @group(0) textures, got group=%d", t.Group)
+		}
+		if t.Type.Kind != IRTypeTexture2D {
+			return fmt.Errorf("hlsl: unsupported texture type %s", t.Type)
+		}
+		fmt.Fprintf(b, "Texture2D %s : register(t%d);\n", t.Name, i)
+	}
+	if len(textures) > 0 {
+		b.WriteByte('\n')
+	}
+	return nil
+}
+
+func writeHLSLSamplers(b *strings.Builder, samplers []IRSampler) error {
+	for i, s := range samplers {
+		if s.Group != 0 {
+			return fmt.Errorf("hlsl: only supports @group(0) samplers, got group=%d", s.Group)
+		}
+		fmt.Fprintf(b, "SamplerState %s : register(s%d);\n", s.Name, i)
+	}
+	if len(samplers) > 0 {
+		b.WriteByte('\n')
+	}
+	return nil
+}
+
 func writeHLSLFunc(b *strings.Builder, fn *IRFunc) error {
 	switch fn.Stage {
 	case StageVertex:
-		return writeHLSLVertex(b, fn)
+		return writeHLSLVertex(b, fn, nil)
 	case StageFragment:
 		return writeHLSLFragment(b, fn)
 	default:
@@ -140,7 +175,96 @@ func writeHLSLFunc(b *strings.Builder, fn *IRFunc) error {
 	}
 }
 
-func writeHLSLVertex(b *strings.Builder, fn *IRFunc) error {
+func fsLocationParams(fs *IRFunc) []IRParam {
+	if fs == nil {
+		return nil
+	}
+	var out []IRParam
+	for _, p := range fs.Params {
+		if p.Builtin == IRBuiltinNone && p.Location >= 0 {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func vsParamByLocation(vs *IRFunc, loc int) (IRParam, bool) {
+	for _, p := range vs.Params {
+		if p.Builtin == IRBuiltinNone && p.Location == loc {
+			return p, true
+		}
+	}
+	return IRParam{}, false
+}
+
+func writeHLSLVertex(b *strings.Builder, fn *IRFunc, fs *IRFunc) error {
+	varyings := fsLocationParams(fs)
+	if len(varyings) == 0 {
+		return writeHLSLVertexSimple(b, fn)
+	}
+	b.WriteString("struct _gpu_vs_out {\n")
+	retTy, err := hlslType(fn.Result.Type)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(b, "  %s _pos : SV_POSITION;\n", retTy)
+	for _, v := range varyings {
+		pt, err := hlslType(v.Type)
+		if err != nil {
+			return err
+		}
+		src, ok := vsParamByLocation(fn, v.Location)
+		name := v.Name
+		if ok {
+			name = src.Name
+		}
+		fmt.Fprintf(b, "  %s %s : TEXCOORD%d;\n", pt, name, v.Location)
+	}
+	b.WriteString("};\n\n")
+
+	fmt.Fprintf(b, "_gpu_vs_out %s(", fn.Name)
+	for i, p := range fn.Params {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		pt, err := hlslType(p.Type)
+		if err != nil {
+			return err
+		}
+		sem, err := hlslParamSemantic(p)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(b, "%s %s : %s", pt, p.Name, sem)
+	}
+	b.WriteString(") {\n")
+	b.WriteString("  _gpu_vs_out o;\n")
+	for _, st := range fn.Body {
+		if ret, ok := st.(*IRReturn); ok && ret.Value != nil {
+			val, err := hlslExpr(ret.Value)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(b, "  o._pos = %s;\n", val)
+			for _, v := range varyings {
+				src, ok := vsParamByLocation(fn, v.Location)
+				if !ok {
+					return fmt.Errorf("hlsl: fragment @location(%d) %s has no matching vertex input", v.Location, v.Name)
+				}
+				fmt.Fprintf(b, "  o.%s = %s;\n", src.Name, src.Name)
+			}
+			b.WriteString("  return o;\n")
+			continue
+		}
+		if err := writeHLSLStmt(b, st); err != nil {
+			return err
+		}
+	}
+	b.WriteString("}\n")
+	return nil
+}
+
+func writeHLSLVertexSimple(b *strings.Builder, fn *IRFunc) error {
 	retTy, err := hlslType(fn.Result.Type)
 	if err != nil {
 		return err
@@ -183,22 +307,35 @@ func writeHLSLFragment(b *strings.Builder, fn *IRFunc) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(b, "%s %s(", retTy, fn.Name)
-	for i, p := range fn.Params {
-		if i > 0 {
-			b.WriteString(", ")
+	varyings := fsLocationParams(fn)
+	if len(varyings) > 0 {
+		// 与 VS 的 _gpu_vs_out 结构体对接，避免仅 TEXCOORDn 入参在部分驱动上与资源绑定 PSO 校验失败。
+		fmt.Fprintf(b, "%s %s(_gpu_vs_out i) : %s {\n", retTy, fn.Name, retSem)
+		for _, v := range varyings {
+			pt, err := hlslType(v.Type)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(b, "  %s %s = i.%s;\n", pt, v.Name, v.Name)
 		}
-		pt, err := hlslType(p.Type)
-		if err != nil {
-			return err
+	} else {
+		fmt.Fprintf(b, "%s %s(", retTy, fn.Name)
+		for i, p := range fn.Params {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			pt, err := hlslType(p.Type)
+			if err != nil {
+				return err
+			}
+			sem, err := hlslFragParamSemantic(p)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(b, "%s %s : %s", pt, p.Name, sem)
 		}
-		sem, err := hlslParamSemantic(p)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(b, "%s %s : %s", pt, p.Name, sem)
+		fmt.Fprintf(b, ") : %s {\n", retSem)
 	}
-	fmt.Fprintf(b, ") : %s {\n", retSem)
 	for _, st := range fn.Body {
 		if err := writeHLSLStmt(b, st); err != nil {
 			return err
@@ -206,6 +343,20 @@ func writeHLSLFragment(b *strings.Builder, fn *IRFunc) error {
 	}
 	b.WriteString("}\n")
 	return nil
+}
+
+func hlslFragParamSemantic(p IRParam) (string, error) {
+	switch p.Builtin {
+	case IRBuiltinPosition:
+		return "SV_POSITION", nil
+	case IRBuiltinNone:
+		if p.Location >= 0 {
+			return fmt.Sprintf("TEXCOORD%d", p.Location), nil
+		}
+		return "", fmt.Errorf("hlsl: undecorated param %s", p.Name)
+	default:
+		return "", fmt.Errorf("hlsl: unsupported frag param builtin on %s", p.Name)
+	}
 }
 
 func hlslParamSemantic(p IRParam) (string, error) {
@@ -343,6 +494,20 @@ func hlslExpr(e IRExpr) (string, error) {
 		return fmt.Sprintf("%s[%s]", base, idx), nil
 	case *IRConstruct:
 		return hlslConstruct(x)
+	case *IRTextureSample:
+		tex, err := hlslExpr(x.Texture)
+		if err != nil {
+			return "", err
+		}
+		samp, err := hlslExpr(x.Sampler)
+		if err != nil {
+			return "", err
+		}
+		coords, err := hlslExpr(x.Coords)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s.Sample(%s, %s)", tex, samp, coords), nil
 	default:
 		return "", fmt.Errorf("hlsl: unsupported expr %T", e)
 	}

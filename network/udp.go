@@ -184,7 +184,11 @@ func DialUDP(ctx context.Context, address string, opts DialOptions) (*Connector,
 	}
 	// DialUDP 绑定了 remote；用 Write 而非 WriteTo，remote 取自 Dial
 	sock := newUDPSocket(sess, sessionAddr, opts.ReadBuffer, opts.WriteBuffer)
-	return CreateConnector(sock, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer), nil
+	c := &Connector{}
+	if err := c.Constructor(sock, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // UDPListener UDP 握手监听。
@@ -272,7 +276,11 @@ func (this *UDPListener) openSession(remote *net.UDPAddr) {
 		return
 	}
 	sock := newUDPSocket(sess, nil, this.opts.ReadBuffer, this.opts.WriteBuffer)
-	c := CreateConnector(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer)
+	c := &Connector{}
+	if err := c.Constructor(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer); err != nil {
+		closeQuiet(sess)
+		return
+	}
 	select {
 	case <-this.done:
 		_ = c.Close()

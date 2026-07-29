@@ -291,3 +291,8 @@ func (this *Device) CreateBindGroup(layout hal.BindGroupLayout, entries []hal.Bi
 	}
 	return &bindGroup{dev: this, set: set, pool: pool}, nil
 }
+
+func (this *Device) CreateSampler(desc *hal.SamplerDescriptor) (hal.Sampler, error) {
+	_ = desc
+	return nil, fmt.Errorf("vulkan: CreateSampler not implemented")
+}

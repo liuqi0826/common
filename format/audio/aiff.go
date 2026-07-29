@@ -85,7 +85,8 @@ func aiffPCMToPCM(data []byte, channels, sampleRate, bits int, littleEndian bool
 		return nil, ErrInvalid
 	}
 	frameCount := len(data) / (bps * channels)
-	pcm := CreatePCM(channels, frameCount, sampleRate)
+	pcm := &PCM{}
+	pcm.Constructor(channels, frameCount, sampleRate)
 	read16 := binary.BigEndian.Uint16
 	if littleEndian {
 		read16 = binary.LittleEndian.Uint16

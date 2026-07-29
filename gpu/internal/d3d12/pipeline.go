@@ -17,13 +17,6 @@ const (
 	d3d12RootSignatureFlagNone                           = 0
 
 	d3d12FillModeSolid = 3
-	d3d12CullModeNone  = 1
-
-	d3d12BlendOne            = 2
-	d3d12BlendZero           = 1
-	d3d12BlendOpAdd          = 1
-	d3d12LogicOpNoop         = 4
-	d3d12ColorWriteEnableAll = 0xf
 
 	d3d12PrimitiveTopologyTypeTriangle = 3
 
@@ -298,7 +291,9 @@ func (this *Device) createPipelineFromHLSL(source, vsEntry, psEntry, vsProfile, 
 		return nil, err
 	}
 	var rootSig unsafe.Pointer
-	if withCBV {
+	if pipeDesc != nil && pipeDesc.Layout != nil {
+		rootSig, err = this.createRootSignatureFromLayout(pipeDesc.Layout, withCBV)
+	} else if withCBV {
 		rootSig, err = this.createRootSignatureWithCBV()
 	} else {
 		rootSig, err = this.createEmptyRootSignature()
@@ -344,6 +339,12 @@ func (this *Device) createPipelineFromHLSL(source, vsEntry, psEntry, vsProfile, 
 		if pipeDesc.SampleMask != 0 {
 			sampleMask = pipeDesc.SampleMask
 		}
+		if pipeDesc.Blend != nil {
+			psoDesc.BlendState = mapBlendDesc(pipeDesc.Blend)
+		}
+		rs := psoDesc.RasterizerState
+		rs.CullMode = mapCullMode(pipeDesc.CullMode)
+		psoDesc.RasterizerState = rs
 	}
 	psoDesc.SampleDesc = dxgiSampleDesc{Count: sampleCount}
 	psoDesc.SampleMask = sampleMask
@@ -439,6 +440,84 @@ func (this *Device) createPipelineFromHLSL(source, vsEntry, psEntry, vsProfile, 
 		vsBlob:  vsBlob,
 		psBlob:  psBlob,
 	}, nil
+}
+
+func mapCullMode(mode string) uint32 {
+	switch mode {
+	case "front":
+		return d3d12CullModeFront
+	case "back":
+		return d3d12CullModeBack
+	case "none", "":
+		return d3d12CullModeNone
+	default:
+		return d3d12CullModeNone
+	}
+}
+
+func mapBlendFactor(name string) uint32 {
+	switch name {
+	case "zero":
+		return d3d12BlendZero
+	case "one", "":
+		return d3d12BlendOne
+	case "src":
+		return d3d12BlendSrcColor
+	case "one-minus-src":
+		return d3d12BlendInvSrcColor
+	case "src-alpha":
+		return d3d12BlendSrcAlpha
+	case "one-minus-src-alpha":
+		return d3d12BlendInvSrcAlpha
+	case "dst":
+		return d3d12BlendDestColor
+	case "one-minus-dst":
+		return d3d12BlendInvDestColor
+	case "dst-alpha":
+		return d3d12BlendDestAlpha
+	case "one-minus-dst-alpha":
+		return d3d12BlendInvDestAlpha
+	case "src-alpha-saturated":
+		return d3d12BlendSrcAlphaSat
+	default:
+		return d3d12BlendOne
+	}
+}
+
+func mapBlendOp(name string) uint32 {
+	switch name {
+	case "subtract":
+		return d3d12BlendOpSubtract
+	case "reverse-subtract":
+		return d3d12BlendOpRevSubtract
+	case "min":
+		return d3d12BlendOpMin
+	case "max":
+		return d3d12BlendOpMax
+	case "add", "":
+		return d3d12BlendOpAdd
+	default:
+		return d3d12BlendOpAdd
+	}
+}
+
+func mapBlendDesc(blend *hal.BlendState) d3d12BlendDesc {
+	b := defaultBlendDesc()
+	if blend == nil {
+		return b
+	}
+	rt := b.RenderTarget[0]
+	rt.BlendEnable = 1
+	rt.SrcBlend = mapBlendFactor(blend.Color.SrcFactor)
+	rt.DestBlend = mapBlendFactor(blend.Color.DstFactor)
+	rt.BlendOp = mapBlendOp(blend.Color.Operation)
+	rt.SrcBlendAlpha = mapBlendFactor(blend.Alpha.SrcFactor)
+	rt.DestBlendAlpha = mapBlendFactor(blend.Alpha.DstFactor)
+	rt.BlendOpAlpha = mapBlendOp(blend.Alpha.Operation)
+	for i := range b.RenderTarget {
+		b.RenderTarget[i] = rt
+	}
+	return b
 }
 
 func mapCompareFunction(name string) uint32 {

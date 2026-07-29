@@ -18,10 +18,12 @@ import (
 // 近三角（z=0.25）通过并写入深度；远三角（z=0.75）
 // 深度测试失败（遮挡查询 samples == 0）。
 func TestDepthRejectFarTriangle(t *testing.T) {
-	win, err := window.CreateWindow(window.Config{Title: "n15-depth", Width: 320, Height: 240})
-	if err != nil {
+	win := &window.Window{}
+	if err := win.Constructor(window.Config{Title: "n15-depth", Width: 320, Height: 240}); err != nil {
+	
 		t.Fatal(err)
 	}
+	window.DefaultManager().Attach(win)
 	defer win.Close()
 	if desc := win.SurfaceDescriptor(); desc != nil && desc.Handle.HWND != 0 {
 		syscall.NewLazyDLL("user32.dll").NewProc("ShowWindow").Call(desc.Handle.HWND, 5)

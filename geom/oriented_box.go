@@ -9,8 +9,8 @@ type OrientedBox struct {
 	Rotation Quaternion
 }
 
-func (this *OrientedBox) OrientedBox() {
-	this.Center.Vector4()
+func (this *OrientedBox) Constructor() {
+	this.Center.Constructor()
 	this.HalfSize.Set(0.5, 0.5, 0.5, 1)
 	this.Rotation.Identity()
 }
@@ -227,5 +227,7 @@ func (this *OrientedBox) ApplyMatrix4(mtx *Matrix4x4) *OrientedBox {
 
 func (this *OrientedBox) ToMatrix4x4() Matrix4x4 {
 	size := this.GetSize()
-	return CreateTRS(&this.Center, &this.Rotation, &size)
+	var m Matrix4x4
+	m.ConstructorTRS(&this.Center, &this.Rotation, &size)
+	return m
 }

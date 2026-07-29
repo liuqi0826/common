@@ -193,7 +193,10 @@ func DialTCP(ctx context.Context, address string, opts DialOptions) (*Connector,
 		conn = tc
 	}
 	sock := newTCPSocket(conn, opts.Frame, opts.ReadBuffer, opts.WriteBuffer)
-	c := CreateConnector(sock, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer)
+	c := &Connector{}
+	if err := c.Constructor(sock, opts.Logger, opts.HeartbeatInterval, opts.HeartbeatTimeout, opts.ReadBuffer); err != nil {
+		return nil, err
+	}
 	if opts.Token != "" {
 		if err := c.Send([]byte(opts.Token)); err != nil {
 			_ = c.Close()
@@ -270,7 +273,11 @@ func (this *TCPListener) handle(conn net.Conn) {
 		}
 	}
 	sock := newTCPSocket(conn, this.opts.Frame, this.opts.ReadBuffer, this.opts.WriteBuffer)
-	c := CreateConnector(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer)
+	c := &Connector{}
+	if err := c.Constructor(sock, this.opts.Logger, this.opts.HeartbeatInterval, this.opts.HeartbeatTimeout, this.opts.ReadBuffer); err != nil {
+		closeQuiet(conn)
+		return
+	}
 	select {
 	case <-this.done:
 		_ = c.Close()

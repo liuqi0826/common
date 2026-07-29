@@ -9,7 +9,7 @@ type Ray struct {
 	Direction *Vector4
 }
 
-func (this *Ray) Ray(origin *Vector4, direction *Vector4) {
+func (this *Ray) Constructor(origin *Vector4, direction *Vector4) {
 	var o = origin.Clone()
 	var d = direction.Clone()
 	this.Origin = &o
@@ -238,7 +238,7 @@ func (this Ray) PointAt(t float64) *Vector4 {
 }
 
 func (this *Ray) Set(origin *Vector4, direction *Vector4) *Ray {
-	this.Ray(origin, direction)
+	this.Constructor(origin, direction)
 	return this
 }
 

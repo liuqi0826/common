@@ -11,7 +11,7 @@ import (
 
 // Connector 会话门面：消息收发、心跳与 events 分发。
 type Connector struct {
-	*events.EventDispatcher
+	events.EventDispatcher
 
 	mu     sync.Mutex
 	socket Socket
@@ -26,33 +26,34 @@ type Connector struct {
 	lastRecv   atomic.Int64
 }
 
-// CreateConnector 包装底层 Socket。
-func CreateConnector(socket Socket, logger *slog.Logger, hbInterval, hbTimeout time.Duration, readBuf int) *Connector {
+// Constructor 包装底层 Socket 并启动读循环/心跳。
+func (this *Connector) Constructor(socket Socket, logger *slog.Logger, hbInterval, hbTimeout time.Duration, readBuf int) error {
+	if this == nil {
+		return ErrInvalidArgument
+	}
 	if socket == nil {
-		return nil
+		return ErrInvalidArgument
 	}
 	if readBuf <= 0 {
 		readBuf = 64
 	}
-	c := &Connector{
-		socket:     socket,
-		log:        loggerOf(logger),
-		buffer:     make(chan []byte, readBuf),
-		done:       make(chan struct{}),
-		hbInterval: hbInterval,
-		hbTimeout:  hbTimeout,
-	}
-	c.EventDispatcher = events.CreateEventDispatcher(c)
-	c.active.Store(true)
-	c.touch()
-	go c.readLoop()
+	this.socket = socket
+	this.log = loggerOf(logger)
+	this.buffer = make(chan []byte, readBuf)
+	this.done = make(chan struct{})
+	this.hbInterval = hbInterval
+	this.hbTimeout = hbTimeout
+	this.EventDispatcher.Constructor(this)
+	this.active.Store(true)
+	this.touch()
+	go this.readLoop()
 	if hbInterval > 0 {
-		go c.heartbeatLoop()
+		go this.heartbeatLoop()
 	}
 	if hbTimeout > 0 {
-		go c.idleWatch()
+		go this.idleWatch()
 	}
-	return c
+	return nil
 }
 
 func (this *Connector) touch() {

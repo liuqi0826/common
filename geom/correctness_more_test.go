@@ -29,7 +29,8 @@ func TestVector4ProjectRejectClamp(t *testing.T) {
 }
 
 func TestMatrixInvertAndLookAt(t *testing.T) {
-	m := CreateTranslationMatrix(1, 2, 3)
+	var m Matrix4x4
+	m.ConstructorTranslation(1, 2, 3)
 	m.AppendScale(2, 2, 2)
 	inv := m.Clone()
 	assertTrue(t, inv.Invert(), "invert")
@@ -40,7 +41,8 @@ func TestMatrixInvertAndLookAt(t *testing.T) {
 	eye := Vector4{X: 0, Y: 0, Z: 5, W: 1}
 	target := VECTOR4_ZERO
 	up := VECTOR4_Y_AXIS
-	view := CreateLookAt(&eye, &target, &up)
+	var view Matrix4x4
+	view.ConstructorLookAt(&eye, &target, &up)
 	forward := view.TransformLinearVector(&Vector4{X: 0, Y: 0, Z: -1, W: 1})
 	_ = forward
 	assertNear(t, view.Raw[14], -5, 1e-6, "lookat z translation-ish")
@@ -62,28 +64,28 @@ func TestRectangleOps(t *testing.T) {
 
 func TestCapsuleCylinderConeVolumesIntersects(t *testing.T) {
 	var cap Capsule
-	cap.Capsule(1, 4)
+	cap.Constructor(1, 4)
 	bb := cap.GetBoundingBox()
 	assertTrue(t, bb.ContainsPoint(&VECTOR4_ZERO), "cap bbox")
 
 	var cyl Cylinder
-	cyl.Cylinder(2, 4)
+	cyl.Constructor(2, 4)
 	var box Box
 	box.SetFromCenterAndSize(&VECTOR4_ZERO, &Vector4{X: 1, Y: 1, Z: 1, W: 1})
 	assertTrue(t, cyl.IntersectsBox(&box), "cyl box")
 
 	var cone Cone
-	cone.Cone(2, 4)
+	cone.Constructor(2, 4)
 	var s Sphere
-	s.Sphere(&Vector4{X: 2.5, Y: -2, Z: 0, W: 1}, 1)
+	s.Constructor(&Vector4{X: 2.5, Y: -2, Z: 0, W: 1}, 1)
 	assertTrue(t, cone.IntersectsSphere(&s), "cone sphere")
 }
 
 func TestPlaneIntersectPlane(t *testing.T) {
 	var a Plane
-	a.Plane(&VECTOR4_ZERO, &VECTOR4_Y_AXIS)
+	a.Constructor(&VECTOR4_ZERO, &VECTOR4_Y_AXIS)
 	var b Plane
-	b.Plane(&VECTOR4_ZERO, &VECTOR4_X_AXIS)
+	b.Constructor(&VECTOR4_ZERO, &VECTOR4_X_AXIS)
 	origin, dir := a.IntersectPlane(&b)
 	assertTrue(t, origin != nil && dir != nil, "line")
 	assertNear(t, math.Abs(dir.Z), 1, 1e-9, "dir along Z")
@@ -109,7 +111,8 @@ func TestMatrixDecomposeEulerRoundtrip(t *testing.T) {
 	q.FromAxisAngle(&axis, math.Pi/6)
 	pos := Vector4{X: 0, Y: 0, Z: 0, W: 1}
 	scale := Vector4{X: 1, Y: 1, Z: 1, W: 1}
-	m := CreateTRS(&pos, &q, &scale)
+	var m Matrix4x4
+	m.ConstructorTRS(&pos, &q, &scale)
 	comps := m.Decompose(EULER_ANGLES)
 	var out Matrix4x4
 	assertTrue(t, out.Recompose(comps, EULER_ANGLES), "recompose")
@@ -121,14 +124,14 @@ func TestRayMissCases(t *testing.T) {
 	origin := Vector4{X: 0, Y: 0, Z: 0, W: 1}
 	dir := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	var ray Ray
-	ray.Ray(&origin, &dir)
+	ray.Constructor(&origin, &dir)
 
 	var box Box
-	box.Box(&Vector4{X: 2, Y: 5, Z: 5, W: 1}, &Vector4{X: 3, Y: 6, Z: 6, W: 1})
+	box.Constructor(&Vector4{X: 2, Y: 5, Z: 5, W: 1}, &Vector4{X: 3, Y: 6, Z: 6, W: 1})
 	assertFalse(t, ray.IntersectAABB(&box), "aabb miss")
 	assertTrue(t, ray.IntersectAABBWithHitPoint(&box) == nil, "hit nil")
 
 	var sph Sphere
-	sph.Sphere(&Vector4{X: 0, Y: 10, Z: 0, W: 1}, 1)
+	sph.Constructor(&Vector4{X: 0, Y: 10, Z: 0, W: 1}, 1)
 	assertFalse(t, ray.IntersectSphere(&sph), "sphere miss")
 }

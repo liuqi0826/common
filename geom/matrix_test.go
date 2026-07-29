@@ -6,14 +6,16 @@ import (
 )
 
 func TestMatrix3x3IdentityTransform(t *testing.T) {
-	m := CreateMatrix3x3Identity()
+	var m Matrix3x3
+	m.ConstructorIdentity()
 	p := Vector2{X: 2, Y: 3}
 	tp := m.TransformPoint(&p)
 	assertTrue(t, tp.Equals(&p), "identity transform")
 }
 
 func TestMatrix3x3TRS(t *testing.T) {
-	m := CreateMatrix3x3Scale(2, 3)
+	var m Matrix3x3
+	m.ConstructorScale(2, 3)
 	m.Translate(10, 20)
 	p := Vector2{X: 1, Y: 1}
 	tp := m.TransformPoint(&p)
@@ -29,7 +31,8 @@ func TestMatrix3x3TRS(t *testing.T) {
 }
 
 func TestMatrix3x3Invert(t *testing.T) {
-	m := CreateMatrix3x3Translation(5, -2)
+	var m Matrix3x3
+	m.ConstructorTranslation(5, -2)
 	m.Rotate(math.Pi / 4)
 	inv := m.Clone()
 	assertTrue(t, inv.Invert(), "invert ok")
@@ -40,8 +43,10 @@ func TestMatrix3x3Invert(t *testing.T) {
 }
 
 func TestMatrix3x3AppendPrepend(t *testing.T) {
-	a := CreateMatrix3x3Translation(1, 0)
-	b := CreateMatrix3x3Translation(0, 2)
+	var a Matrix3x3
+	a.ConstructorTranslation(1, 0)
+	var b Matrix3x3
+	b.ConstructorTranslation(0, 2)
 	c := a.Clone()
 	c.Append(&b)
 	p := Vector2{}
@@ -61,7 +66,8 @@ func TestMatrix4x4IdentityAndTRS(t *testing.T) {
 	q := Quaternion{}
 	q.Identity()
 	s := Vector4{X: 2, Y: 2, Z: 2, W: 1}
-	trs := CreateTRS(&pos, &q, &s)
+	var trs Matrix4x4
+	trs.ConstructorTRS(&pos, &q, &s)
 	p := Vector4{X: 1, Y: 0, Z: 0, W: 1}
 	out := trs.TransformVector(&p)
 	assertNear(t, out.X, 3, 1e-9, "trs x")
@@ -70,7 +76,8 @@ func TestMatrix4x4IdentityAndTRS(t *testing.T) {
 }
 
 func TestMatrix4x4Invert(t *testing.T) {
-	m := CreateTranslationMatrix(1, 2, 3)
+	var m Matrix4x4
+	m.ConstructorTranslation(1, 2, 3)
 	m.AppendScale(2, 2, 2)
 	inv := m.Clone()
 	assertTrue(t, inv.Invert(), "invert")
@@ -85,7 +92,8 @@ func TestMatrix4x4LookAt(t *testing.T) {
 	eye := Vector4{X: 0, Y: 0, Z: 5, W: 1}
 	target := Vector4{X: 0, Y: 0, Z: 0, W: 1}
 	up := VECTOR4_Y_AXIS
-	m := CreateLookAt(&eye, &target, &up)
+	var m Matrix4x4
+	m.ConstructorLookAt(&eye, &target, &up)
 	p := m.Position()
 	assertNear(t, p.X, 0, 1e-6, "lookat pos stays via transform check")
 	// eye should map near origin in view space
@@ -96,11 +104,14 @@ func TestMatrix4x4LookAt(t *testing.T) {
 }
 
 func TestMatrix4x4PerspectiveOrtho(t *testing.T) {
-	p := CreatePerspective(2, 2, 1, 100)
+	var p Matrix4x4
+	p.ConstructorPerspective(2, 2, 1, 100)
 	assertTrue(t, !FloatEqual(p.Raw[0], 0), "perspective")
-	o := CreateOrtho(10, 10, 0.1, 100)
+	var o Matrix4x4
+	o.ConstructorOrtho(10, 10, 0.1, 100)
 	assertNear(t, o.Raw[0], 0.2, 1e-12, "ortho sx")
-	fov := CreatePerspectiveFOV(90, 1, 1, 100)
+	var fov Matrix4x4
+	fov.ConstructorPerspectiveFOV(90, 1, 1, 100)
 	assertTrue(t, !FloatEqual(fov.Raw[5], 0), "fov")
 }
 
@@ -109,7 +120,8 @@ func TestMatrix4x4DecomposeRecompose(t *testing.T) {
 	q := Quaternion{}
 	q.Identity()
 	scale := Vector4{X: 2, Y: 3, Z: 4, W: 1}
-	m := CreateTRS(&pos, &q, &scale)
+	var m Matrix4x4
+	m.ConstructorTRS(&pos, &q, &scale)
 	comps := m.Decompose(EULER_ANGLES)
 	assertNear(t, comps[0].X, 1, 1e-9, "pos x")
 	assertNear(t, comps[0].Y, 2, 1e-9, "pos y")

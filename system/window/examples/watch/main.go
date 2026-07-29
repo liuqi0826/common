@@ -10,10 +10,12 @@ import (
 
 // 在 window 本体上监听输入事件；关闭窗口退出。
 func main() {
-	w, err := window.CreateWindow(window.Config{Title: "system/window input watch", Width: 640, Height: 480})
-	if err != nil {
+	w := &window.Window{}
+	if err := w.Constructor(window.Config{Title: "system/window input watch", Width: 640, Height: 480}); err != nil {
+	
 		panic(err)
 	}
+	window.DefaultManager().Attach(w)
 	defer w.Close()
 
 	w.AddEventListener(events.KEY_DOWN, func(e *events.Event) {

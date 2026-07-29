@@ -19,10 +19,12 @@ func TestOcclusionQueryResolveVulkan(t *testing.T) {
 	_ = os.Setenv("GPU_BACKEND", "vulkan")
 	t.Cleanup(func() { _ = os.Setenv("GPU_BACKEND", prev) })
 
-	win, err := window.CreateWindow(window.Config{Title: "n18-vk-query", Width: 320, Height: 240})
-	if err != nil {
+	win := &window.Window{}
+	if err := win.Constructor(window.Config{Title: "n18-vk-query", Width: 320, Height: 240}); err != nil {
+	
 		t.Fatal(err)
 	}
+	window.DefaultManager().Attach(win)
 	defer win.Close()
 	if desc := win.SurfaceDescriptor(); desc != nil && desc.Handle.HWND != 0 {
 		syscall.NewLazyDLL("user32.dll").NewProc("ShowWindow").Call(desc.Handle.HWND, 5)

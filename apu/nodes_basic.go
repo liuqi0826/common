@@ -11,11 +11,9 @@ type GainNode struct {
 	Gain *AudioParam
 }
 
-func newGainNode(ctx *AudioContext) *GainNode {
-	return &GainNode{
-		nodeCore: newNodeCore(ctx, 1, 1, ctx.channels),
-		Gain:     newAudioParam(1, -math.MaxFloat64, math.MaxFloat64),
-	}
+func (this *GainNode) Constructor(ctx *AudioContext) {
+	this.nodeCore = newNodeCore(ctx, 1, 1, ctx.channels)
+	this.Gain = newAudioParam(1, -math.MaxFloat64, math.MaxFloat64)
 }
 
 func (this *GainNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {
@@ -66,14 +64,12 @@ type OscillatorNode struct {
 	phase   float64
 }
 
-func newOscillatorNode(ctx *AudioContext) *OscillatorNode {
-	return &OscillatorNode{
-		nodeCore:  newNodeCore(ctx, 0, 1, 1),
-		Type:      OscillatorSine,
-		Frequency: newAudioParam(440, -math.MaxFloat64, math.MaxFloat64),
-		Detune:    newAudioParam(0, -4800, 4800),
-		stopT:     math.Inf(1),
-	}
+func (this *OscillatorNode) Constructor(ctx *AudioContext) {
+	this.nodeCore = newNodeCore(ctx, 0, 1, 1)
+	this.Type = OscillatorSine
+	this.Frequency = newAudioParam(440, -math.MaxFloat64, math.MaxFloat64)
+	this.Detune = newAudioParam(0, -4800, 4800)
+	this.stopT = math.Inf(1)
 }
 
 func (this *OscillatorNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {
@@ -176,11 +172,9 @@ type AudioDestinationNode struct {
 	maxChannels int
 }
 
-func newDestinationNode(ctx *AudioContext, channels int) *AudioDestinationNode {
-	return &AudioDestinationNode{
-		nodeCore:    newNodeCore(ctx, 1, 0, channels),
-		maxChannels: channels,
-	}
+func (this *AudioDestinationNode) Constructor(ctx *AudioContext, channels int) {
+	this.nodeCore = newNodeCore(ctx, 1, 0, channels)
+	this.maxChannels = channels
 }
 
 func (this *AudioDestinationNode) MaxChannelCount() int { return this.maxChannels }

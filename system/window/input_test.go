@@ -7,7 +7,9 @@ import (
 )
 
 func TestWindowDispatchListeners(t *testing.T) {
-	w := CreateDetached()
+	w := &Window{}
+	w.ConstructorDetached()
+	DefaultManager().Attach(w)
 	defer w.Close()
 	var keyHits, mouseHits int
 	w.AddEventListener(events.KEY_DOWN, func(e *events.Event) {
@@ -31,7 +33,9 @@ func TestWindowDispatchListeners(t *testing.T) {
 }
 
 func TestTouchPointerIMEGamepad(t *testing.T) {
-	w := CreateDetached()
+	w := &Window{}
+	w.ConstructorDetached()
+	DefaultManager().Attach(w)
 	defer w.Close()
 	var touch, ptr, ime, pad int
 	w.AddEventListener(events.TOUCH_START, func(*events.Event) { touch++ }, nil)

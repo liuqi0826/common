@@ -14,34 +14,26 @@ type Matrix3x3 struct {
 	TY float64
 }
 
-func CreateMatrix3x3Identity() Matrix3x3 {
-	var m Matrix3x3
-	m.Identity()
-	return m
+func (this *Matrix3x3) ConstructorIdentity() {
+	this.Identity()
 }
 
-func CreateMatrix3x3Rotation(theta float64) Matrix3x3 {
-	var m Matrix3x3
-	m.Identity()
-	m.Rotate(theta)
-	return m
+func (this *Matrix3x3) ConstructorRotation(theta float64) {
+	this.Identity()
+	this.Rotate(theta)
 }
 
-func CreateMatrix3x3Scale(sx float64, sy float64) Matrix3x3 {
-	var m Matrix3x3
-	m.Identity()
-	m.Scale(sx, sy)
-	return m
+func (this *Matrix3x3) ConstructorScale(sx float64, sy float64) {
+	this.Identity()
+	this.Scale(sx, sy)
 }
 
-func CreateMatrix3x3Translation(dx float64, dy float64) Matrix3x3 {
-	var m Matrix3x3
-	m.Identity()
-	m.Translate(dx, dy)
-	return m
+func (this *Matrix3x3) ConstructorTranslation(dx float64, dy float64) {
+	this.Identity()
+	this.Translate(dx, dy)
 }
 
-func (this *Matrix3x3) Matrix3x3() {
+func (this *Matrix3x3) Constructor() {
 	this.Identity()
 }
 

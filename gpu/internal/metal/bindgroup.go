@@ -61,3 +61,8 @@ func (this *Device) CreateBindGroup(layout hal.BindGroupLayout, entries []hal.Bi
 	}
 	return &bindGroup{buffer: buf, offset: e.Offset, size: size, index: e.Binding}, nil
 }
+
+func (this *Device) CreateSampler(desc *hal.SamplerDescriptor) (hal.Sampler, error) {
+	_ = desc
+	return nil, fmt.Errorf("metal: CreateSampler not implemented")
+}

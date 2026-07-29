@@ -207,6 +207,19 @@ func (this *Adapter) RequestDevice(ctx context.Context, desc *hal.DeviceDescript
 		fenceValue:   1, // createQueueAllocatorFence 已 Signal(1)
 		rtvInc:       nd.rtvInc,
 	}
+	uploadAlloc, err := deviceCreateCommandAllocator(device, d3d12CommandListTypeDirect)
+	if err != nil {
+		d.Destroy()
+		return nil, fmtErr("CreateCommandAllocator(upload)", err)
+	}
+	uploadList, err := createClosedCommandList(device, uploadAlloc)
+	if err != nil {
+		release(uploadAlloc)
+		d.Destroy()
+		return nil, err
+	}
+	d.uploadAllocator = uploadAlloc
+	d.uploadList = uploadList
 	d.queue = &Queue{dev: d}
 	return d, nil
 }
@@ -233,20 +246,22 @@ func (this *Adapter) Info() hal.AdapterInfo {
 func (this *Adapter) IsFallbackAdapter() bool { return false }
 
 type Device struct {
-	label        string
-	inst         *Instance
-	device       unsafe.Pointer
-	featureLevel uint32
-	nodeCount    uint32
-	queueObj     unsafe.Pointer
-	allocator    unsafe.Pointer
-	list         unsafe.Pointer
-	fence        unsafe.Pointer
-	fenceEvent   uintptr
-	fenceValue   uint64
-	rtvInc       uint32
-	dsvInc       uint32
-	queue        *Queue
+	label           string
+	inst            *Instance
+	device          unsafe.Pointer
+	featureLevel    uint32
+	nodeCount       uint32
+	queueObj        unsafe.Pointer
+	allocator       unsafe.Pointer
+	list            unsafe.Pointer
+	uploadAllocator unsafe.Pointer // 与帧 list 分离，供 WriteTexture 等中途上传
+	uploadList      unsafe.Pointer
+	fence           unsafe.Pointer
+	fenceEvent      uintptr
+	fenceValue      uint64
+	rtvInc          uint32
+	dsvInc          uint32
+	queue           *Queue
 }
 
 func (this *Device) Queue() hal.Queue { return this.queue }
@@ -317,7 +332,7 @@ func (this *Device) CreateRenderPipeline(desc *hal.RenderPipelineDescriptor) (ha
 		format = uint32(dxgiFormatB8G8R8A8Unorm)
 	}
 
-	p, err := this.createPipelineFromHLSL(hlsl.Source, vsEntry, psEntry, hlsl.VSProfile, hlsl.PSProfile, format, desc.VertexBuffers, len(ir.Uniforms) > 0, desc)
+	p, err := this.createPipelineFromHLSL(hlsl.Source, vsEntry, psEntry, hlsl.VSProfile, hlsl.PSProfile, format, desc.VertexBuffers, len(ir.Uniforms) > 0 || len(ir.Textures) > 0 || len(ir.Samplers) > 0, desc)
 	if err != nil {
 		return nil, err
 	}
@@ -362,6 +377,10 @@ func (this *Device) Destroy() {
 		this.fenceEvent = 0
 	}
 	release(this.fence)
+	release(this.uploadList)
+	this.uploadList = nil
+	release(this.uploadAllocator)
+	this.uploadAllocator = nil
 	release(this.list)
 	release(this.allocator)
 	release(this.queueObj)
@@ -465,6 +484,10 @@ func (this *Queue) WriteBuffer(buffer hal.Buffer, offset uint64, data []byte) er
 	return writeUploadBuffer(this, buffer, offset, data)
 }
 
+func (this *Queue) WriteTexture(tex hal.Texture, mipLevel, originX, originY, originZ uint32, data []byte, offset uint64, bytesPerRow, rowsPerImage, width, height, depth uint32) error {
+	return writeTexture(this, tex, mipLevel, originX, originY, originZ, data, offset, bytesPerRow, rowsPerImage, width, height, depth)
+}
+
 type Buffer struct {
 	size     uint64
 	resource unsafe.Pointer
@@ -494,10 +517,14 @@ type Texture struct {
 	rtvHeap       unsafe.Pointer // 离屏颜色 RTV 堆（swapchain 使用 Surface.rtvHeap）
 	dsv           d3d12CPUDescriptorHandle
 	dsvHeap       unsafe.Pointer
+	srv           d3d12CPUDescriptorHandle
+	srvGPU        d3d12GPUDescriptorHandle
+	srvHeap       unsafe.Pointer
 	state         uint32
 	surface       *Surface
 	index         uint32
 	dxgiFormat    uint32
+	usage         uint32
 }
 
 func (this *Texture) CreateView() (hal.TextureView, error) {
@@ -526,6 +553,8 @@ func (this *Texture) Destroy() {
 	this.rtvHeap = nil
 	release(this.dsvHeap)
 	this.dsvHeap = nil
+	release(this.srvHeap)
+	this.srvHeap = nil
 }
 
 type TextureView struct{ tex *Texture }
@@ -646,15 +675,33 @@ func (this *RenderPass) SetPipeline(rp hal.RenderPipeline) {
 
 func (this *RenderPass) SetBindGroup(index uint32, group hal.BindGroup, dynamicOffsets []uint32) {
 	_ = dynamicOffsets
+	_ = index
 	if this.enc == nil || group == nil {
 		return
 	}
 	bg, ok := group.(*bindGroup)
-	if !ok || bg == nil || bg.gpuVA == 0 {
+	if !ok || bg == nil {
 		return
 	}
-	// N2：将 group 0 绑到 root parameter 0（CBV b0）。
-	listSetGraphicsRootConstantBufferView(this.enc.dev.list, index, bg.gpuVA)
+	var heaps []unsafe.Pointer
+	if bg.hasSRV && bg.srvHeap != nil {
+		heaps = append(heaps, bg.srvHeap)
+	}
+	if bg.hasSampler && bg.sampHeap != nil {
+		heaps = append(heaps, bg.sampHeap)
+	}
+	if len(heaps) > 0 {
+		listSetDescriptorHeaps(this.enc.dev.list, heaps)
+	}
+	if bg.hasCBV && bg.gpuVA != 0 {
+		listSetGraphicsRootConstantBufferView(this.enc.dev.list, bg.cbvRoot, bg.gpuVA)
+	}
+	if bg.hasSRV {
+		listSetGraphicsRootDescriptorTable(this.enc.dev.list, bg.srvRoot, bg.srvGPU)
+	}
+	if bg.hasSampler {
+		listSetGraphicsRootDescriptorTable(this.enc.dev.list, bg.sampRoot, bg.sampGPU)
+	}
 }
 
 func (this *RenderPass) SetVertexBuffer(slot uint32, buffer hal.Buffer, offset, size uint64) {

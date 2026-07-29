@@ -74,9 +74,9 @@ type OnceValue[T any] struct {
 	fn   func() (T, error)
 }
 
-// CreateOnceValue 创建懒加载值。
-func CreateOnceValue[T any](fn func() (T, error)) *OnceValue[T] {
-	return &OnceValue[T]{fn: fn}
+// Constructor 初始化懒加载值。
+func (this *OnceValue[T]) Constructor(fn func() (T, error)) {
+	this.fn = fn
 }
 
 func (this *OnceValue[T]) Get() (T, error) {
@@ -96,13 +96,11 @@ type ErrGroup struct {
 	sem  chan struct{} // 可选并发上限
 }
 
-// CreateErrGroup 创建 ErrGroup；limit<=0 表示不限制并发。
-func CreateErrGroup(limit int) *ErrGroup {
-	g := &ErrGroup{}
+// Constructor 初始化 ErrGroup；limit<=0 表示不限制并发。
+func (this *ErrGroup) Constructor(limit int) {
 	if limit > 0 {
-		g.sem = make(chan struct{}, limit)
+		this.sem = make(chan struct{}, limit)
 	}
-	return g
 }
 
 // Go 启动任务。

@@ -12,8 +12,8 @@ type AudioBuffer struct {
 	channels   [][]float32
 }
 
-// CreateAudioBuffer 创建静音缓冲。
-func CreateAudioBuffer(numberOfChannels, length int, sampleRate float64) *AudioBuffer {
+// Constructor 初始化为静音缓冲。
+func (this *AudioBuffer) Constructor(numberOfChannels, length int, sampleRate float64) {
 	if numberOfChannels < 1 {
 		numberOfChannels = 1
 	}
@@ -27,7 +27,9 @@ func CreateAudioBuffer(numberOfChannels, length int, sampleRate float64) *AudioB
 	for i := range chs {
 		chs[i] = make([]float32, length)
 	}
-	return &AudioBuffer{sampleRate: sampleRate, length: length, channels: chs}
+	this.sampleRate = sampleRate
+	this.length = length
+	this.channels = chs
 }
 
 func (this *AudioBuffer) SampleRate() float64   { return this.sampleRate }
@@ -100,13 +102,11 @@ type AudioBufferSourceNode struct {
 	readPos float64
 }
 
-func newBufferSourceNode(ctx *AudioContext) *AudioBufferSourceNode {
-	return &AudioBufferSourceNode{
-		nodeCore:     newNodeCore(ctx, 0, 1, ctx.channels),
-		PlaybackRate: newAudioParam(1, -math.MaxFloat64, math.MaxFloat64),
-		Detune:       newAudioParam(0, -4800, 4800),
-		stopT:        math.Inf(1),
-	}
+func (this *AudioBufferSourceNode) Constructor(ctx *AudioContext) {
+	this.nodeCore = newNodeCore(ctx, 0, 1, ctx.channels)
+	this.PlaybackRate = newAudioParam(1, -math.MaxFloat64, math.MaxFloat64)
+	this.Detune = newAudioParam(0, -4800, 4800)
+	this.stopT = math.Inf(1)
 }
 
 func (this *AudioBufferSourceNode) Connect(destination AudioNode, outputInputIndex ...int) AudioNode {

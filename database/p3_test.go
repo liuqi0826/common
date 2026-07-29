@@ -52,7 +52,9 @@ func TestScanHelpers(t *testing.T) {
 }
 
 func TestMemoryKVBatch(t *testing.T) {
-	var store KVBatch = CreateMemoryKV()
+	mem := &MemoryKV{}
+	mem.Constructor()
+	var store KVBatch = mem
 	defer store.Close()
 
 	if err := store.MSet(map[string]string{"a": "1", "b": "2"}, 0); err != nil {

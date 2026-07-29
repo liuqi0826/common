@@ -13,10 +13,12 @@ import (
 )
 
 func TestPublicAPITriangle(t *testing.T) {
-	win, err := window.CreateWindow(window.Config{Title: "w2.3", Width: 640, Height: 480})
-	if err != nil {
+	win := &window.Window{}
+	if err := win.Constructor(window.Config{Title: "w2.3", Width: 640, Height: 480}); err != nil {
+	
 		t.Fatal(err)
 	}
+	window.DefaultManager().Attach(win)
 	defer win.Close()
 	// 确保 HWND 已显示以便 Present。
 	if desc := win.SurfaceDescriptor(); desc != nil && desc.Handle.HWND != 0 {
