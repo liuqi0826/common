@@ -165,6 +165,9 @@ func (this *cocoaImpl) requestAttention() {}
 func (this *cocoaImpl) setCursor(handle uintptr) {}
 func (this *cocoaImpl) setCursorMode(mode cursor.Mode) {}
 
+func (this *cocoaImpl) setIMEPosition(x, y, h int) {}
+
+
 func cfString(s string) uintptr {
 	b := append([]byte(s), 0)
 	return uintptr(unsafe.Pointer(&b[0]))

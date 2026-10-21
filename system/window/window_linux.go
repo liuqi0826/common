@@ -236,4 +236,7 @@ func (this *x11Impl) requestAttention() {}
 func (this *x11Impl) setCursor(handle uintptr) {}
 func (this *x11Impl) setCursorMode(mode cursor.Mode) {}
 
+func (this *x11Impl) setIMEPosition(x, y, h int) {}
+
+
 // 精简 syscall 辅助函数见 x11_call_linux.go

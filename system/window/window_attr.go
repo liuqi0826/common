@@ -130,3 +130,14 @@ func (this *Window) GetMouseButton(button int) bool {
 func (this *Window) GetCursorPos() (x, y int) {
 	return this.MousePos()
 }
+
+
+// SetIMEPosition 设置 IME 组合窗 / 候选窗锚点（窗口客户区像素，原点左上）。
+// x,y 为光标左上角；h 为行高（候选窗通常落在光标下方）。h<=0 时按默认行高。
+// 非 Windows 平台为空操作。失焦时可传 (0,0,0) 复位。
+func (this *Window) SetIMEPosition(x, y, h int) {
+	if this == nil || this.impl == nil {
+		return
+	}
+	this.impl.setIMEPosition(x, y, h)
+}

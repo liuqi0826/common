@@ -264,3 +264,6 @@ func (w *jsImpl) setCursorMode(mode cursor.Mode) {
 		style.Set("cursor", "default")
 	}
 }
+
+func (w *jsImpl) setIMEPosition(x, y, h int) {}
+

@@ -34,9 +34,11 @@ var (
 	procGetTouchInputInfo     = user32.NewProc("GetTouchInputInfo")
 	procCloseTouchInputHandle = user32.NewProc("CloseTouchInputHandle")
 	imm32                     = syscall.NewLazyDLL("imm32.dll")
-	procImmGetContext         = imm32.NewProc("ImmGetContext")
+	procImmGetContext            = imm32.NewProc("ImmGetContext")
 	procImmGetCompositionStringW = imm32.NewProc("ImmGetCompositionStringW")
-	procImmReleaseContext     = imm32.NewProc("ImmReleaseContext")
+	procImmReleaseContext        = imm32.NewProc("ImmReleaseContext")
+	procImmSetCompositionWindow  = imm32.NewProc("ImmSetCompositionWindow")
+	procImmSetCandidateWindow    = imm32.NewProc("ImmSetCandidateWindow")
 )
 
 const (
@@ -71,7 +73,11 @@ const (
 	wmImeEndComposition   = 0x010E
 	wmImeComposition      = 0x010F
 	gcsCompStr         = 0x0008
+	gcsResultStr       = 0x0800
 	gcsCursorPos       = 0x0080
+	cfsForcePosition   = 0x0020
+	cfsPoint           = 0x0002
+	cfsCandidatePos    = 0x0040
 	touchEventDown     = 0x0001
 	touchEventUp       = 0x0002
 	touchEventMove     = 0x0004
@@ -130,6 +136,19 @@ type touchInput struct {
 	cyContact   uint32
 }
 
+type compositionForm struct {
+	style   uint32
+	current point
+	area    rect
+}
+
+type candidateForm struct {
+	index   uint32
+	style   uint32
+	current point
+	area    rect
+}
+
 type winImpl struct {
 	hwnd         syscall.Handle
 	width        int
@@ -141,6 +160,7 @@ type winImpl struct {
 	mouseInside  bool
 	cursorHandle uintptr
 	cursorMode   cursor.Mode
+	pendingUTF16 uint16 // WM_CHAR 高代理暂存（0=无）
 }
 
 var (
@@ -255,8 +275,11 @@ func wndProc(hwnd syscall.Handle, msgID uint32, wParam, lParam uintptr) uintptr 
 			w.win.onFocus(true)
 		}
 	case wmKillFocus:
-		if w != nil && w.win != nil {
-			w.win.onFocus(false)
+		if w != nil {
+			w.pendingUTF16 = 0
+			if w.win != nil {
+				w.win.onFocus(false)
+			}
 		}
 	case wmKeyDown, wmSysKeyDown:
 		if w != nil && w.win != nil {
@@ -271,12 +294,16 @@ func wndProc(hwnd syscall.Handle, msgID uint32, wParam, lParam uintptr) uintptr 
 		}
 	case wmChar:
 		if w != nil && w.win != nil {
-			r := rune(wParam)
-			if r >= 32 || r == '\t' || r == '\r' || r == '\n' {
-				if r == '\r' {
-					r = '\n'
+			unit := uint16(wParam)
+			runes, pend := feedUTF16Unit(w.pendingUTF16, unit)
+			w.pendingUTF16 = pend
+			for _, r := range runes {
+				if r >= 32 || r == '\t' || r == '\r' || r == '\n' {
+					if r == '\r' {
+						r = '\n'
+					}
+					w.win.onChar(r)
 				}
-				w.win.onChar(r)
 			}
 		}
 	case wmMouseMove:
@@ -349,16 +376,26 @@ func wndProc(hwnd syscall.Handle, msgID uint32, wParam, lParam uintptr) uintptr 
 		}
 	case wmImeStartComposition:
 		if w != nil && w.win != nil {
-			w.win.onIME(IMEStart, readIMEString(hwnd, lParam), 0, 0)
+			w.win.onIME(IMEStart, readIMECompString(hwnd, lParam), 0, 0)
 		}
 	case wmImeComposition:
 		if w != nil && w.win != nil {
-			text := readIMEString(hwnd, lParam)
+			// 结果串：自行按 UTF-16 完整解码派发，避免 DefWindowProc 再拆成 WM_CHAR（代理对友好）
+			if lParam&gcsResultStr != 0 {
+				if s := readIMEResultString(hwnd); s != "" {
+					for _, r := range s {
+						w.win.onChar(r)
+					}
+				}
+				return 0
+			}
+			text := readIMECompString(hwnd, lParam)
 			start, end := imeCursorPos(hwnd, lParam)
 			w.win.onIME(IMEUpdate, text, start, end)
 		}
 	case wmImeEndComposition:
 		if w != nil && w.win != nil {
+			w.pendingUTF16 = 0
 			w.win.onIME(IMEEnd, "", 0, 0)
 		}
 	}
@@ -446,11 +483,20 @@ func handleWMTouch(w *winImpl, wParam, lParam uintptr) {
 	}
 }
 
-func readIMEString(hwnd syscall.Handle, lParam uintptr) string {
-	if procImmGetContext == nil || procImmGetContext.Addr() == 0 {
+func readIMECompString(hwnd syscall.Handle, lParam uintptr) string {
+	if lParam&gcsCompStr == 0 {
 		return ""
 	}
-	if lParam&gcsCompStr == 0 {
+	return readIMEComposition(hwnd, gcsCompStr)
+}
+
+func readIMEResultString(hwnd syscall.Handle) string {
+	return readIMEComposition(hwnd, gcsResultStr)
+}
+
+// readIMEComposition 读取 ImmGetCompositionStringW；返回值字节数为 UTF-16，syscall.UTF16ToString 会合并代理对。
+func readIMEComposition(hwnd syscall.Handle, flag uintptr) string {
+	if procImmGetContext == nil || procImmGetContext.Addr() == 0 {
 		return ""
 	}
 	hIMC, _, _ := procImmGetContext.Call(uintptr(hwnd))
@@ -458,13 +504,41 @@ func readIMEString(hwnd syscall.Handle, lParam uintptr) string {
 		return ""
 	}
 	defer procImmReleaseContext.Call(uintptr(hwnd), hIMC)
-	n, _, _ := procImmGetCompositionStringW.Call(hIMC, gcsCompStr, 0, 0)
-	if n == 0 {
+	n, _, _ := procImmGetCompositionStringW.Call(hIMC, flag, 0, 0)
+	if int32(n) <= 0 {
 		return ""
 	}
 	buf := make([]uint16, n/2+1)
-	procImmGetCompositionStringW.Call(hIMC, gcsCompStr, uintptr(unsafe.Pointer(&buf[0])), n)
+	procImmGetCompositionStringW.Call(hIMC, flag, uintptr(unsafe.Pointer(&buf[0])), n)
 	return syscall.UTF16ToString(buf)
+}
+
+func (this *winImpl) setIMEPosition(x, y, h int) {
+	if this == nil || this.hwnd == 0 {
+		return
+	}
+	if procImmGetContext == nil || procImmGetContext.Addr() == 0 {
+		return
+	}
+	hIMC, _, _ := procImmGetContext.Call(uintptr(this.hwnd))
+	if hIMC == 0 {
+		return
+	}
+	defer procImmReleaseContext.Call(uintptr(this.hwnd), hIMC)
+	if h <= 0 {
+		h = 16
+	}
+	form := compositionForm{
+		style:   cfsForcePosition | cfsPoint,
+		current: point{x: int32(x), y: int32(y)},
+	}
+	procImmSetCompositionWindow.Call(hIMC, uintptr(unsafe.Pointer(&form)))
+	cand := candidateForm{
+		index:   0,
+		style:   cfsCandidatePos,
+		current: point{x: int32(x), y: int32(y + h)},
+	}
+	procImmSetCandidateWindow.Call(hIMC, uintptr(unsafe.Pointer(&cand)))
 }
 
 func imeCursorPos(hwnd syscall.Handle, lParam uintptr) (start, end int) {

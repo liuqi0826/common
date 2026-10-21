@@ -204,4 +204,5 @@ type impl interface {
 	requestAttention()
 	setCursor(handle uintptr)
 	setCursorMode(mode cursor.Mode)
+	setIMEPosition(x, y, h int)
 }
