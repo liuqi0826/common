@@ -167,6 +167,8 @@ func (this *cocoaImpl) setCursorMode(mode cursor.Mode) {}
 
 func (this *cocoaImpl) setIMEPosition(x, y, h int) {}
 
+func (this *cocoaImpl) setIMEEnabled(enabled bool) {}
+
 
 func cfString(s string) uintptr {
 	b := append([]byte(s), 0)

@@ -267,3 +267,5 @@ func (w *jsImpl) setCursorMode(mode cursor.Mode) {
 
 func (w *jsImpl) setIMEPosition(x, y, h int) {}
 
+func (w *jsImpl) setIMEEnabled(enabled bool) {}
+

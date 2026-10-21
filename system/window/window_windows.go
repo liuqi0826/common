@@ -39,6 +39,7 @@ var (
 	procImmReleaseContext        = imm32.NewProc("ImmReleaseContext")
 	procImmSetCompositionWindow  = imm32.NewProc("ImmSetCompositionWindow")
 	procImmSetCandidateWindow    = imm32.NewProc("ImmSetCandidateWindow")
+	procImmAssociateContextEx    = imm32.NewProc("ImmAssociateContextEx")
 )
 
 const (
@@ -72,12 +73,14 @@ const (
 	wmImeStartComposition = 0x010D
 	wmImeEndComposition   = 0x010E
 	wmImeComposition      = 0x010F
+	wmImeSetContext       = 0x0281
 	gcsCompStr         = 0x0008
 	gcsResultStr       = 0x0800
 	gcsCursorPos       = 0x0080
 	cfsForcePosition   = 0x0020
 	cfsPoint           = 0x0002
 	cfsCandidatePos    = 0x0040
+	iaceDefault        = 0x0010 // ImmAssociateContextEx: restore default IMC
 	touchEventDown     = 0x0001
 	touchEventUp       = 0x0002
 	touchEventMove     = 0x0004
@@ -374,6 +377,9 @@ func wndProc(hwnd syscall.Handle, msgID uint32, wParam, lParam uintptr) uintptr 
 		if w != nil && w.win != nil {
 			handleWMTouch(w, wParam, lParam)
 		}
+	case wmImeSetContext:
+		// 必须交给 DefWindowProc，否则系统不会激活 IME 上下文
+		break
 	case wmImeStartComposition:
 		if w != nil && w.win != nil {
 			w.win.onIME(IMEStart, readIMECompString(hwnd, lParam), 0, 0)
@@ -405,9 +411,10 @@ func wndProc(hwnd syscall.Handle, msgID uint32, wParam, lParam uintptr) uintptr 
 
 func (this *winImpl) poll(dst []Event) []Event {
 	var m msg
-	// 仅抽取本 HWND，避免多窗口时一张泵吞掉其它窗的生命周期切片。
+	// hwnd 必须传 0：IME 候选/组合窗是同线程其它 HWND，按本窗过滤会导致无法切中文输入法与组字。
+	// 多窗时各 HWND 仍走自己的 WndProc，事件按 hwndToImpl 入队。
 	for {
-		r, _, _ := procPeekMessageW.Call(uintptr(unsafe.Pointer(&m)), uintptr(this.hwnd), 0, 0, pmRemove)
+		r, _, _ := procPeekMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, pmRemove)
 		if r == 0 {
 			break
 		}
@@ -529,7 +536,7 @@ func (this *winImpl) setIMEPosition(x, y, h int) {
 		h = 16
 	}
 	form := compositionForm{
-		style:   cfsForcePosition | cfsPoint,
+		style:   cfsForcePosition, // 与 GLFW/Chromium 一致；勿与 CFS_POINT 混用
 		current: point{x: int32(x), y: int32(y)},
 	}
 	procImmSetCompositionWindow.Call(hIMC, uintptr(unsafe.Pointer(&form)))
@@ -539,6 +546,21 @@ func (this *winImpl) setIMEPosition(x, y, h int) {
 		current: point{x: int32(x), y: int32(y + h)},
 	}
 	procImmSetCandidateWindow.Call(hIMC, uintptr(unsafe.Pointer(&cand)))
+}
+
+// setIMEEnabled 关联/解除窗口默认 IME 上下文。可编辑控件获焦时应启用。
+func (this *winImpl) setIMEEnabled(enabled bool) {
+	if this == nil || this.hwnd == 0 {
+		return
+	}
+	if procImmAssociateContextEx == nil || procImmAssociateContextEx.Addr() == 0 {
+		return
+	}
+	if enabled {
+		procImmAssociateContextEx.Call(uintptr(this.hwnd), 0, uintptr(iaceDefault))
+		return
+	}
+	procImmAssociateContextEx.Call(uintptr(this.hwnd), 0, 0)
 }
 
 func imeCursorPos(hwnd syscall.Handle, lParam uintptr) (start, end int) {

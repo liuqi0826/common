@@ -238,5 +238,7 @@ func (this *x11Impl) setCursorMode(mode cursor.Mode) {}
 
 func (this *x11Impl) setIMEPosition(x, y, h int) {}
 
+func (this *x11Impl) setIMEEnabled(enabled bool) {}
+
 
 // 精简 syscall 辅助函数见 x11_call_linux.go

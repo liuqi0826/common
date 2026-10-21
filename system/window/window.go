@@ -205,4 +205,5 @@ type impl interface {
 	setCursor(handle uintptr)
 	setCursorMode(mode cursor.Mode)
 	setIMEPosition(x, y, h int)
+	setIMEEnabled(enabled bool)
 }

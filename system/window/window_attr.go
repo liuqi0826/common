@@ -141,3 +141,12 @@ func (this *Window) SetIMEPosition(x, y, h int) {
 	}
 	this.impl.setIMEPosition(x, y, h)
 }
+
+// SetIMEEnabled 启用或禁用本窗口的系统 IME（中文等输入法）。
+// 可编辑 TextField 获焦时应传 true，确保可以切换到中文输入法并组字。
+func (this *Window) SetIMEEnabled(enabled bool) {
+	if this == nil || this.impl == nil {
+		return
+	}
+	this.impl.setIMEEnabled(enabled)
+}
