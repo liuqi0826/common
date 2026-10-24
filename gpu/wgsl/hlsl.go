@@ -125,6 +125,18 @@ func writeHLSLUniforms(b *strings.Builder, uniforms []IRUniform) error {
 		if u.Group != 0 {
 			return fmt.Errorf("hlsl: only supports @group(0) uniforms, got group=%d", u.Group)
 		}
+		if u.Type.Kind == IRTypeArray {
+			if u.Type.Elem == nil {
+				return fmt.Errorf("hlsl: array uniform without elem")
+			}
+			elem, err := hlslType(*u.Type.Elem)
+			if err != nil {
+				return err
+			}
+			// HLSL: float4 name[N];  (not float4[N] name)
+			fmt.Fprintf(b, "  %s %s[%d];\n", elem, u.Name, u.Type.Len)
+			continue
+		}
 		ty, err := hlslType(u.Type)
 		if err != nil {
 			return err
