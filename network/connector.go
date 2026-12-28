@@ -138,7 +138,7 @@ func (this *Connector) readLoop() {
 			return
 		}
 		this.touch()
-		if isHeartbeat(data) {
+		if this.shouldFilterHeartbeat(sock, data) {
 			continue
 		}
 		this.mu.Lock()
@@ -188,6 +188,24 @@ func (this *Connector) idleWatch() {
 			}
 		}
 	}
+}
+
+// rawFramer 由使用原始字节流的 Socket 实现。
+// FrameRaw 的一次 Read 没有消息边界，恰好读到两个 0 字节时不能当成心跳丢掉。
+type rawFramer interface {
+	RawFrame() bool
+}
+
+// shouldFilterHeartbeat 仅在启用心跳发送、且连接按消息成帧时，过滤两字节 {0,0}。
+// 心跳关闭时，{0,0} 可能是业务数据，必须投递给 Read。
+func (this *Connector) shouldFilterHeartbeat(sock Socket, data []byte) bool {
+	if this.hbInterval <= 0 || !isHeartbeat(data) {
+		return false
+	}
+	if raw, ok := sock.(rawFramer); ok && raw.RawFrame() {
+		return false
+	}
+	return true
 }
 
 // Socket 返回底层 Socket。

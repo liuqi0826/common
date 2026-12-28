@@ -327,11 +327,98 @@ func TestHeartbeatFiltered(t *testing.T) {
 	if err := srv.Send(heartbeatPing); err != nil {
 		t.Fatal(err)
 	}
+	msg, err := cli.Read()
+	if err != nil || !isHeartbeat(msg) {
+		t.Fatalf("heartbeat disabled: {0,0} should be delivered, got %v %q", err, msg)
+	}
+}
+
+func TestHeartbeatFilteredWhenEnabled(t *testing.T) {
+	ln, err := ListenTCP("127.0.0.1:0", ListenOptions{HeartbeatInterval: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	ctx := context.Background()
+
+	ready := make(chan *Connector, 1)
+	go func() {
+		c, err := ln.Accept(ctx)
+		if err != nil {
+			return
+		}
+		ready <- c
+	}()
+
+	cli, err := DialTCP(ctx, ln.Addr().String(), DialOptions{HeartbeatInterval: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	srv := <-ready
+	defer srv.Close()
+
+	if err := srv.Send(heartbeatPing); err != nil {
+		t.Fatal(err)
+	}
 	if err := srv.Send([]byte("real")); err != nil {
 		t.Fatal(err)
 	}
 	msg, err := cli.Read()
 	if err != nil || string(msg) != "real" {
-		t.Fatalf("heartbeat should be filtered: %v %q", err, msg)
+		t.Fatalf("enabled heartbeat should be filtered: %v %q", err, msg)
+	}
+}
+
+func TestRawFrameKeepsZeroBytes(t *testing.T) {
+	ln, err := ListenTCP("127.0.0.1:0", ListenOptions{
+		Frame:             FrameRaw,
+		HeartbeatInterval: time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	ctx := context.Background()
+
+	ready := make(chan *Connector, 1)
+	go func() {
+		c, err := ln.Accept(ctx)
+		if err != nil {
+			return
+		}
+		ready <- c
+	}()
+
+	cli, err := DialTCP(ctx, ln.Addr().String(), DialOptions{Frame: FrameRaw, HeartbeatInterval: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	srv := <-ready
+	defer srv.Close()
+
+	if err := srv.Send([]byte{0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan []byte, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		msg, err := cli.Read()
+		if err != nil {
+			errCh <- err
+			return
+		}
+		done <- msg
+	}()
+	select {
+	case msg := <-done:
+		if !isHeartbeat(msg) {
+			t.Fatalf("raw frame payload = %q", msg)
+		}
+	case err := <-errCh:
+		t.Fatal(err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("raw frame {0,0} was swallowed")
 	}
 }

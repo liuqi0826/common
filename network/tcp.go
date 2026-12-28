@@ -23,6 +23,11 @@ type TCPSocket struct {
 	writeMu sync.Mutex
 }
 
+// RawFrame 表示该 TCP 连接使用原始字节流，读取结果没有消息边界。
+func (this *TCPSocket) RawFrame() bool {
+	return this != nil && this.frame == FrameRaw
+}
+
 func newTCPSocket(conn net.Conn, frame FrameMode, readBuf, writeBuf int) *TCPSocket {
 	_ = writeBuf
 	s := &TCPSocket{

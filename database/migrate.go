@@ -21,12 +21,23 @@ type Migration struct {
 const schemaMigrationsTable = `_schema_migrations`
 
 func ensureMigrationsTable(ctx context.Context, db SQLDB) error {
-	_, err := db.ExecContext(ctx, `
+	// SQLite / Postgres 允许 TEXT 列带 DEFAULT ''。
+	// MySQL 8 严格模式不允许 BLOB/TEXT 列设置默认值，因此改用 VARCHAR。
+	ddl := `
 CREATE TABLE IF NOT EXISTS `+schemaMigrationsTable+` (
   version INTEGER PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
   applied_at TEXT NOT NULL DEFAULT ''
-)`)
+)`
+	if db.Driver() == DriverMySQL {
+		ddl = `
+CREATE TABLE IF NOT EXISTS `+schemaMigrationsTable+` (
+  version INT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL DEFAULT '',
+  applied_at VARCHAR(64) NOT NULL DEFAULT ''
+)`
+	}
+	_, err := db.ExecContext(ctx, ddl)
 	return err
 }
 
